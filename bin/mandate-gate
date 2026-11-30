@@ -143,7 +143,7 @@ detectors() {
 review_approved() {
   local author sessions
   author=$(gh api "repos/$repo/pulls/$PR" --jq '.user.login')
-  sessions=$(git log --format='%(trailers:key=Session,valueonly)' "$BASE_REF"..HEAD | sed '/^$/d' | sort -u)
+  sessions=$(git log --format=%B "$BASE_REF"..HEAD | sed -n 's/^Session: *\([^ ]*\) *$/\1/p' | sort -u)
   gh api "repos/$repo/issues/$PR/comments" --paginate \
     --jq ".[] | select(.user.login == \"$author\" or .user.login == \"$bdfl\") | .body | gsub(\"\r\"; \"\") | @base64" |
     while read -r c; do
