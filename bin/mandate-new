@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+# mandate new <adr|milestone> <title>: a document from its template with a number placeholder, on a new branch from main.
+set -euo pipefail
+
+kind=${1:-} title=${2:-}
+case $kind in
+  adr) dir=docs/adr ph=NNNN ;;
+  milestone) dir=docs/milestones ph=NNN ;;
+  *) echo "usage: mandate new <adr|milestone> <title>" >&2; exit 1 ;;
+esac
+[[ -n $title ]] || { echo "usage: mandate new <adr|milestone> <title>" >&2; exit 1; }
+
+cd "$(git rev-parse --show-toplevel)"
+slug=$(tr '[:upper:]' '[:lower:]' <<<"$title" | sed -E 's/[^a-z0-9]+/-/g; s/^-|-$//g')
+file=$dir/$ph-$slug.md
+[[ $(git branch --show-current) != main ]] || git checkout -q -b "claude/$kind-$slug"
+mkdir -p "$dir"
+sed -E "s|^title: .*|title: $title|; s|^date: YYYY-MM-DD|date: $(date -u +%F)|" ".mandate/templates/$kind.md" >"$file"
+echo "$file"

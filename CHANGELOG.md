@@ -4,6 +4,7 @@
 
 ### Added
 - `mandate` dispatcher and `mandate tier [pr]`.
+- `mandate new <adr|milestone> <title>` and `mandate number`: drafts carry `NNNN`/`NNN` until the final commit assigns the next free numbers and fixes references.
 - Template CODEOWNERS and ruleset JSON in `template/.github/`.
 - Spec draft: overview, artifacts, workflow, agent contract, enforcement, profiles, CLI.
 - ADRs 0001 to 0013.

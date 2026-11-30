@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# mandate number: give NNNN/NNN documents the next free numbers, renaming them and every reference. Run after merging main.
+set -euo pipefail
+
+cd "$(git rev-parse --show-toplevel)"
+for spec in docs/adr:NNNN docs/milestones:NNN; do
+  dir=${spec%:*} ph=${spec#*:} w=${#ph}
+  last=$(find "$dir" -maxdepth 1 -name '[0-9]*.md' 2>/dev/null | sed -E 's|.*/0*([0-9]+)-.*|\1|' | sort -n | tail -n1)
+  last=${last:-0}
+  for f in "$dir/$ph"-*.md; do
+    [[ -e $f ]] || continue
+    last=$((last + 1))
+    n=$(printf "%0${w}d" "$last")
+    name=$(basename "$f" .md)
+    new=$n${name#"$ph"}
+    mv "$f" "$dir/$new.md"
+    git rm -q --cached --ignore-unmatch "$f"
+    git add "$dir/$new.md"
+    sed -i.bak "s/^id: $ph\$/id: $n/" "$dir/$new.md" && rm "$dir/$new.md.bak"
+    { git grep -lF "$name" || true; } | while read -r ref; do sed -i.bak "s/$name/$new/g" "$ref" && rm "$ref.bak"; done
+    echo "$dir/$new.md"
+  done
+done
