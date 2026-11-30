@@ -1,13 +1,19 @@
-# Gated paths. No catch-all.
-/VISION.md        @amteb
-/ROADMAP.md       @amteb
-/AGENTS.md        @amteb
-/CLAUDE.md        @amteb
-/docs/adr/        @amteb
-/docs/milestones/ @amteb
-/.mandate/        @amteb
-/.github/         @amteb
-# profile entries follow
-/docs/spec/       @amteb
-Cargo.toml        @amteb
-flake.nix         @amteb
+# G1 (direction) and G4 (enforcement) paths. Everything else is Auto or Review, decided by mandate-gate.
+/VISION.md                         @amteb
+/CLAUDE.md                         @amteb
+/.mandate/                         @amteb
+/.github/CODEOWNERS                @amteb
+/.github/rulesets/                 @amteb
+/.github/workflows/mandate-*.yml   @amteb
+/.github/workflows/agent-pr.yml    @amteb
+/.github/workflows/release.yml     @amteb
+# framework: what holds the gates of every project
+/bin/mandate-check                 @amteb
+/bin/mandate-gate                  @amteb
+/bin/mandate-command               @amteb
+/template/CLAUDE.md                @amteb
+/template/.mandate/                @amteb
+/template/.github/                 @amteb
+/docs/spec/overview.md             @amteb
+/docs/spec/agents.md               @amteb
+/docs/spec/enforcement.md          @amteb

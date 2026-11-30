@@ -68,7 +68,18 @@ An ask is anything that waits on the BDFL. Only gated changes are asks.
 
 ## Review tier
 
-A Review-tier PR needs an approving review from a reviewer session: a fresh session that did not author any commit in the PR, started with the review prompt in `.mandate/review.md`. The reviewer posts a PR comment headed `Mandate review` with the head SHA and `approve` or `changes`, and the reasons. `mandate-gate` passes the Review requirement when such an `approve` matches the head SHA. Two `changes` verdicts on one PR make it `stuck`, which counts as a block for its issue.
+A Review-tier PR needs an approving review from a reviewer session: a fresh session that did not author any commit in the PR, started with the review prompt in `.mandate/review.md`. The reviewer posts one PR comment in the form below. `mandate-gate` passes the Review requirement when such an `approve` names the head SHA (at least seven characters), was posted by the PR author's account or the BDFL, and its session id appears in no `Session:` trailer of the PR's commits. A `Mandate review` comment re-runs the PR's failed gate runs.
+
+```
+Mandate review
+Head: <head SHA>
+Session: <reviewer session id>
+Verdict: approve | changes
+
+<reasons, one line each>
+```
+
+ Two `changes` verdicts on one PR make it `stuck`, which counts as a block for its issue.
 
 ## Blocked
 
@@ -96,7 +107,7 @@ The BDFL steers by commenting from his own account. The `mandate-command` workfl
 | `/pick N` | gated PR | agent revises the PR to option N |
 | `/pause`, `/resume` | control issue | sets or clears `paused` |
 | `/drop` | issue or open PR | closes it as not planned; agents do not reopen it |
-| `/next <text>` | control issue | opens an issue with the text, first in the queue |
+| `/next <title>` | control issue | opens an issue labeled `next` with the title and the comment's further lines, first in the queue |
 
 Agents never post commands.
 
@@ -115,6 +126,8 @@ Agents never post commands.
 | `release` | Release PR | agents |
 | `handoff` | Issue carrying a design-session document | BDFL |
 | `paused` | Control issue: project paused | `mandate-command` |
+| `control` | The project's control issue, one per project | `mandate init` |
+| `next` | Issue the BDFL asked for with `/next` | `mandate-command` |
 | `digest` | Framework repo only: weekly digest | runner |
 
 ## Branches and PRs
