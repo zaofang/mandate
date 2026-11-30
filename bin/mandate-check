@@ -80,7 +80,7 @@ fi
 # Every required check names a job that runs on every pull_request, unfiltered, and is the only job that could
 # report that name: GitHub matches a required check by name and app alone, so a second job could stand in for it.
 workflows=$(for w in .github/workflows/*.yml .github/workflows/*.yaml; do
-  if [[ -e $w ]]; then yq -o=json '.' "$w" | jq -c --arg file "$w" '{file: $file, on, jobs: (.jobs // {})}'; fi
+  if [[ -e $w ]]; then yq -o=json '.' "$w" | jq -c --arg file "$w" '{file: $file, name, on, jobs: (.jobs // {})}'; fi
 done | jq -s '.')
 jobs=$(jq -r '
   .[] | select(
@@ -103,6 +103,13 @@ for r in .github/rulesets/*.json; do
     fi
   done
 done
+
+# mandate-main follows the workflow named ci, so the required ci job lives there and runs after merge and nightly.
+if jq -e -s '[.[].rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context] | index("ci")' .github/rulesets/*.json >/dev/null 2>&1 &&
+  ! jq -e '[.[] | select(any(.jobs | to_entries[]; (.value.name // .key) == "ci"))]
+    | length > 0 and all(.name == "ci" and (.on | type == "object" and has("push") and has("schedule")))' <<<"$workflows" >/dev/null; then
+  fail "required check ci: its workflow must be named ci and run on push and schedule"
+fi
 
 if [[ $profile == game ]]; then
   command -v reuse >/dev/null || fail "game profile: reuse is not installed"

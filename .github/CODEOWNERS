@@ -9,6 +9,7 @@
 /bin/mandate-check                 @amteb
 /bin/mandate-gate                  @amteb
 /bin/mandate-command               @amteb
+/bin/mandate-main                  @amteb
 /template/CLAUDE.md                @amteb
 /template/.mandate/                @amteb
 /template/.github/                 @amteb

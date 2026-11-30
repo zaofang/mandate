@@ -64,7 +64,7 @@ Tag ruleset: `v*` tags only by the owner's App, through `release.yml`.
 
 `CODEOWNERS` and `policy.yml` are read from the base branch, so a PR is judged by the rules it would change. Gate passes when the `bdfl` account has approved the head commit. Review passes when a `Mandate review` comment with `approve` names the head SHA and its session wrote none of the PR's commits ([workflow](workflow.md#review-tier)), or when the BDFL has approved the head commit; while neither has, the gate requests the BDFL's review. The stated tier (`Tier:` line in the PR body) may be higher than detected, never lower. `mandate-gate --explain` prints the tier and each reason.
 
-In the Mandate repository, `CODEOWNERS` also gates what holds every project's gates: `bin/mandate-check`, `bin/mandate-gate`, `bin/mandate-command`, `template/CLAUDE.md`, `template/.mandate/`, `template/.github/`, and the spec files `overview.md`, `agents.md` and `enforcement.md`.
+In the Mandate repository, `CODEOWNERS` also gates what holds every project's gates: `bin/mandate-check`, `bin/mandate-gate`, `bin/mandate-command`, `bin/mandate-main`, `template/CLAUDE.md`, `template/.mandate/`, `template/.github/`, and the spec files `overview.md`, `agents.md` and `enforcement.md`.
 
 ## Ratchets
 
@@ -84,6 +84,7 @@ Run in CI on every PR:
 - an ADR's Decision is unchanged unless a newer ADR supersedes it;
 - `CLAUDE.md` imports `.mandate/agents.md` and `AGENTS.md`, nothing else;
 - `.mandate/agents.md` matches the pinned framework version;
+- the required `ci` job is in the workflow named `ci`, which also runs on `push` and `schedule`;
 - relative links in `docs/` resolve inside the repository; links to local paths fail;
 - task issue templates give every Acceptance box a `Verify:`;
 - every bullet under `Never` in the agent contract has a row in the rule ledger;
@@ -93,6 +94,10 @@ Run in CI on every PR:
 ## `mandate-command`
 
 Runs on `issue_comment` when the comment starts with `/`. Acts on [commands](workflow.md#commands) only when the comment author is the `bdfl` login in `policy.yml` on the default branch and the command is the comment's first word, and replies naming the action taken or why it was refused.
+
+## `mandate-main`
+
+Runs on `workflow_run` when `ci` completes on the default branch after a push or on its schedule. Red: it opens one `bug` issue titled `<branch> is red`, naming the commit and run, or comments on the open one. Green: it comments and closes that issue, which dates the restore.
 
 ## Rule ledger
 

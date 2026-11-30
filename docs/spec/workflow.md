@@ -31,7 +31,7 @@ Sources of issues, all Auto:
 
 - Decomposition of the active milestone's Scope.
 - Discovered work: in scope, an issue in the active milestone; out of scope, an issue with no milestone, labeled `later`.
-- `bug` reports, failed checks on `main`, dependency alerts.
+- `bug` reports, failed checks on `main`, dependency alerts. `ci` runs again on `main` after every merge and nightly; a red run opens one `bug` issue naming the commit ([enforcement](enforcement.md#mandate-main)), and its first fix is reverting that commit.
 - `/reverse` commands ([reversal](#reversal)).
 - Process notes from close-outs.
 
@@ -137,7 +137,7 @@ Agents never post commands.
 - Titles follow Conventional Commits; `!` marks breaking.
 - Squash merge unless policy sets another method.
 - A PR has one tier. An implementation that needs a gated change waits for that change; the agent takes other work.
-- Merge on green with auto-merge, or through the merge queue where the plan offers one.
+- Merge on green with auto-merge, or through the merge queue where the plan offers one, so each merge is tested against the `main` it lands on.
 - An ungated PR open for more than 48 hours without progress is closed and its issue re-queued.
 - Numbers (ADR, milestone, spec rows) are assigned by `mandate number` in the final commit after merging `main`.
 
