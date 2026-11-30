@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Tests for bin/mandate-gate with gh stubbed. Stub inputs: LABELS, BODY, COMMENTS (base64 bodies, space-separated).
+# Tests for bin/mandate-gate with gh stubbed. Stub inputs: LABELS, BODY, COMMENTS (base64 bodies, space-separated), REVIEW (BDFL review state).
 set -uo pipefail
 
 root=$(cd "$(dirname "$0")/.." && pwd)
@@ -12,6 +12,7 @@ case "$*" in
   *issues/1/comments*) printf '%s\n' ${COMMENTS:-} ;;
   *"pulls/1 --jq .body"*) printf '%s\n' "${BODY:-}" ;;
   *"pulls/1 --jq .user.login"*) echo 'app[bot]' ;;
+  *pulls/1/reviews*) printf '%s\n' "${REVIEW:-}" ;;
 esac
 exit 0
 SH
@@ -78,6 +79,8 @@ project; seq 401 >"$dir/Cargo.lock"; commit change; expect Auto "lockfile lines 
 project; echo x >"$dir/README.md"; commit change; BODY='Tier: Review' expect Review "stated Review"
 
 # Review verdicts
+project; echo x >"$dir/tests/one.sh"; commit change; REVIEW=APPROVED expect open "BDFL approval passes Review"
+project; echo x >>"$dir/VISION.md"; commit change; REVIEW=APPROVED expect open "BDFL approval passes Gate"
 project; echo x >"$dir/tests/one.sh"; commit change; expect blocked "Review waits for a reviewer"
 project; echo x >"$dir/tests/one.sh"; commit change; HEAD_SHA=$(git -C "$dir" rev-parse HEAD) COMMENTS=$(review "$(git -C "$dir" rev-parse HEAD)" r1 approve) expect open "independent approve passes"
 project; echo x >"$dir/tests/one.sh"; commit change; HEAD_SHA=$(git -C "$dir" rev-parse HEAD) COMMENTS=$(review "$(git -C "$dir" rev-parse HEAD)" r1 changes) expect blocked "changes verdict"

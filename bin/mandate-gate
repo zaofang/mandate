@@ -157,6 +157,11 @@ review_approved() {
     done | grep -q ok
 }
 
+bdfl_approved() {
+  [[ $(gh api "repos/$repo/pulls/$PR/reviews" --paginate \
+    --jq "[.[] | select(.user.login == \"$bdfl\" and .commit_id == \"$HEAD_SHA\" and .state != \"COMMENTED\")] | last | .state // \"\"") == APPROVED ]]
+}
+
 rerun_failed() {
   gh run list -R "$repo" --workflow mandate-gate --commit "$HEAD_SHA" --event pull_request --status failure \
     --json databaseId --jq '.[].databaseId' | while read -r id; do gh run rerun "$id" -R "$repo"; done
@@ -186,19 +191,20 @@ case $tier in
   Gate)
     gh api -X POST "repos/$repo/issues/$PR/labels" -f "labels[]=gate" >/dev/null 2>&1 || true
     gh api -X POST "repos/$repo/pulls/$PR/requested_reviewers" -f "reviewers[]=$bdfl" >/dev/null 2>&1 || true
-    state=$(gh api "repos/$repo/pulls/$PR/reviews" --paginate \
-      --jq "[.[] | select(.user.login == \"$bdfl\" and .commit_id == \"$HEAD_SHA\" and .state != \"COMMENTED\")] | last | .state // \"\"")
-    if [[ $state != APPROVED ]]; then
+    if ! bdfl_approved; then
       echo "waiting for $bdfl to approve $HEAD_SHA"
       exit 1
     fi
     echo "approved by $bdfl" ;;
   Review)
-    if ! review_approved; then
-      echo "waiting for an independent Mandate review approving $HEAD_SHA"
+    if bdfl_approved; then
+      echo "approved by $bdfl"
+    elif review_approved; then
+      echo "approved by a reviewer session"
+    else
+      echo "waiting for an independent Mandate review, or $bdfl, approving $HEAD_SHA"
       exit 1
-    fi
-    echo "approved by a reviewer session" ;;
+    fi ;;
 esac
 
 # Each run is its own check suite, so an earlier failure on this commit stays red until re-run.
