@@ -19,18 +19,18 @@ SH
 chmod +x "$stub/gh"
 
 expect() { # expect <pattern|!pattern> <name>: grep the gh log
-  local p=$1
-  if [[ $p == !* ]]; then ! grep -qE -- "${p#!}" "$LOG"; else grep -qE -- "$p" "$LOG"; fi
-  if (($? == 0)); then echo "ok   $2"; else echo "FAIL $2"; sed 's/^/     /' "$LOG"; failures=$((failures + 1)); fi
+  local p=$1 hit=1
+  if [[ $p == !* ]]; then grep -qE -- "${p#!}" "$LOG" && hit=0; else grep -qE -- "$p" "$LOG" || hit=0; fi
+  if ((hit)); then echo "ok   $2"; else echo "FAIL $2"; sed 's/^/     /' "$LOG"; failures=$((failures + 1)); fi
 }
 run() { rm -f "$LOG"; touch "$LOG"; CONCLUSION=$1 "$root/bin/mandate-main" >/dev/null; }
 
 rm -f "$OPEN"; run failure
-expect 'api repos/o/r/issues -f title=main is red -f body=`ci` failed on `main` at abc123: https://github.com/o/r/actions/runs/9' "red main opens a bug naming the commit"
+expect 'api repos/o/r/issues -f title=main is red -f body=.ci. failed on .main. at abc123: https://github.com/o/r/actions/runs/9' "red main opens a bug naming the commit"
 expect 'labels\[\]=bug' "the issue is labeled bug"
 
 echo 42 >"$OPEN"; run failure
-expect 'api repos/o/r/issues/42/comments -f body=`ci` failed on `main` at abc123' "red again comments on the open bug"
+expect 'api repos/o/r/issues/42/comments -f body=.ci. failed on .main. at abc123' "red again comments on the open bug"
 expect '!-f title=' "red again opens no second bug"
 
 echo 42 >"$OPEN"; run success
