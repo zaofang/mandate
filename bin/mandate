@@ -1,0 +1,12 @@
+#!/usr/bin/env bash
+# mandate: `mandate <cmd> [args]` runs mandate-<cmd> from PATH, else from this script's directory.
+set -euo pipefail
+
+cmd=${1:-}
+[[ -n $cmd ]] || { echo "usage: mandate <command> [args]" >&2; exit 1; }
+shift
+if exe=$(command -v "mandate-$cmd"); then exec "$exe" "$@"; fi
+here=$(dirname "$(readlink -f "$0")")
+[[ -x $here/mandate-$cmd ]] && exec "$here/mandate-$cmd" "$@"
+echo "mandate: unknown command: $cmd" >&2
+exit 1

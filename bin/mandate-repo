@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# mandate repo: owner/name of the current repository, from GITHUB_REPOSITORY or the origin remote.
+set -euo pipefail
+
+if [[ -n ${GITHUB_REPOSITORY:-} ]]; then echo "$GITHUB_REPOSITORY"; exit 0; fi
+git remote get-url origin | sed -E 's#^(git@github\.com:|https?://[^/]+/(git/)?)##; s#\.git$##'

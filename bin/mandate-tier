@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# mandate tier [pr]: the tier mandate-gate computes for a PR, then one reason per line.
+# Default PR: the open PR of the current branch.
+set -euo pipefail
+
+here=$(dirname "$(readlink -f "$0")")
+repo=$("$here/mandate-repo")
+pr=${1:-}
+if [[ -z $pr ]]; then
+  branch=$(git branch --show-current)
+  pr=$(gh api "repos/$repo/pulls?state=open&head=${repo%%/*}:$branch" --jq '.[0].number // empty')
+  [[ -n $pr ]] || { echo "mandate tier: no open PR for $branch" >&2; exit 1; }
+fi
+read -r base head < <(gh api "repos/$repo/pulls/$pr" --jq '"\(.base.ref) \(.head.sha)"')
+
+git fetch -q origin "$base" "pull/$pr/head"
+tree=$(mktemp -d)
+trap 'git worktree remove --force "$tree" >/dev/null 2>&1; rm -rf "$tree"' EXIT
+git worktree add -q --detach "$tree" "$head"
+cd "$tree"
+GITHUB_REPOSITORY=$repo GITHUB_EVENT_NAME=pull_request PR=$pr HEAD_SHA=$head BASE_REF=origin/$base \
+  bash "$here/mandate-gate" --explain

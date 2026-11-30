@@ -9,5 +9,6 @@ jobs:
       - run: tests/check.sh
       - run: tests/gate.sh
       - run: tests/command.sh
+      - run: tests/cli.sh
       - name: template contract is the spec with absolute links
         run: diff <(sed -E 's#\]\(([a-z]+\.md)#](https://github.com/zaofang/mandate/blob/main/docs/spec/\1#g' docs/spec/agents.md) template/.mandate/agents.md
