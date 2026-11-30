@@ -35,7 +35,7 @@ check "number fixes references" "See [ADR](docs/adr/0002-use-sqlite.md)." "$(cat
 g commit -qam number && g checkout -q main && g merge -q --ff-only claude/adr-use-sqlite
 g checkout -q claude/adr-use-postgres && g merge -q --no-edit main
 check "number after merging main" "docs/adr/0003-use-postgres.md" "$(cd "$repo" && "$root/bin/mandate" number)"
-check "numbers are contiguous" "0001-first.md 0002-use-sqlite.md 0003-use-postgres.md" "$(ls "$repo/docs/adr" | xargs)"
+check "numbers are contiguous" "0001-first.md 0002-use-sqlite.md 0003-use-postgres.md" "$(cd "$repo/docs/adr" && echo *)"
 check "new milestone" "docs/milestones/NNN-runner.md" "$(cd "$repo" && "$root/bin/mandate" new milestone Runner)"
 check "milestone numbers from 001" "docs/milestones/001-runner.md" "$(cd "$repo" && "$root/bin/mandate" number)"
 check "new needs a kind" "rc=1" "$(cd "$repo" && "$root/bin/mandate" new rfc x 2>/dev/null; echo "rc=$?")"
