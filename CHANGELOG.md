@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- `mandate next` treats a `wip` claim with no activity for two hours and no open PR as stale: the issue is workable again.
 - `mandate next` puts the session's own red or unmergeable PRs after `reverse` and `next` issues.
 
 ### Added

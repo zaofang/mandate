@@ -24,7 +24,7 @@ Output is plain text, one line per item, no banners or colour; success prints on
 
 ## `mandate next`
 
-Picks from the active milestone and from `reverse`, `next`, `handoff` and `bug` issues, skipping issues labeled `wip`, `blocked`, `needs-env` or `gate`, and issues whose `Depends on #N` targets are open. Order:
+Picks from the active milestone and from `reverse`, `next`, `handoff` and `bug` issues, skipping issues labeled `blocked`, `needs-env` or `gate`, issues labeled `wip` unless the claim is stale, and issues whose `Depends on #N` targets are open. A claim is stale when the issue has had no activity for the session timeout, two hours, and no open PR says `Closes #N`: its session died without a `Handoff`, so the issue is workable again and `--claim` claims it afresh. Order:
 
 1. `reverse` issues, then `next` issues;
 2. the session's own open PR with failing checks or requested changes, then its asks that are no longer mergeable;
