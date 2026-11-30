@@ -16,7 +16,7 @@ Normative for every agent session in a Mandate project. `AGENTS.md` adds project
 - Decide every ungated matter yourself. Never ask the BDFL a question that is not a gate. Record choices under `Decisions:` in the PR body, or as an ADR when they constrain future work.
 - State the PR's tier in its body. Unsure: the higher tier.
 - Done means: Acceptance boxes ticked with their `Verify:` passing, tests cover the change, CI green, `docs/architecture.md` updated if structure changed, an Unreleased changelog entry for user-visible changes.
-- Auto tier: enable auto-merge, then take the next issue. Review tier: request a reviewer session ([workflow](workflow.md#review-tier)), then take the next issue.
+- Auto tier: enable auto-merge, then take the next issue. Review tier: take the next issue; the runner starts a reviewer session ([workflow](workflow.md#review-tier)).
 - Finish before starting: hold at most one unmerged ungated PR of your own; fix it before claiming new work.
 - Reporting is not a stopping point. While `mandate next` returns an issue and the turn budget lasts, take it. State lives on GitHub; nothing carries over between issues.
 - Fetch only what you need: name fields (`--json number,title`), read CI failures with `gh run view --log-failed`, tail long logs.

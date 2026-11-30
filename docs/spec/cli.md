@@ -10,7 +10,8 @@ Output is plain text, one line per item, no banners or colour; success prints on
 | `mandate sync [--upgrade]` | Reapply template-managed files, labels and rulesets at the pinned version; `--upgrade` opens a G4 PR bumping `.mandate/version` |
 | `mandate status [repo...]` | State, whether agents may work, budget left, ci-down, stalled, runner identity, active milestone progress, open asks, blocked and `needs-env` issues |
 | `mandate next [--claim]` | Next workable issue: number, title, body; `--claim` labels it `wip` and comments the session id |
-| `mandate tick [--start]` | One runner pass over every project ([workflow](workflow.md#runner)); prints one line per project, `start <repo> <session>` or `skip <repo>: <reason>`; `--start` pipes `.mandate/session.md`, with the session id filled in, to `~/.config/mandate/start <repo> <session>`, which the runner host provides |
+| `mandate next --review [--claim]` | Next PR waiting for a reviewer session: number, title, body; `--claim` comments the session id |
+| `mandate tick [--start]` | One runner pass over every project ([workflow](workflow.md#runner)); prints one line per session or project, `review <repo> <pr> <session>`, `start <repo> <session>` or `skip <repo>: <reason>`; `--start` pipes `.mandate/review.md` or `.mandate/session.md`, with the session id filled in, to `~/.config/mandate/start <repo> <session>`, which the runner host provides |
 | `mandate tier [pr]` | The tier `mandate-gate` computes for a PR and why (`mandate-gate --explain`) |
 | `mandate new <adr\|milestone> <title>` | Document from its template, numbered `NNNN` or `NNN`, on a new branch |
 | `mandate number` | Replace `NNNN`/`NNN` placeholders with the next free numbers; run as the final commit after merging main |
@@ -48,3 +49,5 @@ A session's own PR is one whose commits carry `Session: <id>` from `MANDATE_SESS
 `--claim` writes the label, then re-reads the issue; if another session's claim comment precedes its own, it releases and picks again.
 
 A claim comment's first line is `Mandate claim`; a later line is `Session: <id>`, from `MANDATE_SESSION`. A claim older than two minutes is not a rival: the race is only between claims made together.
+
+`--review` returns the oldest open, non-draft PR labeled `review` (set by `mandate-gate` on Review tier) that has no `Mandate review` verdict, `approve` or `changes`, naming its head from the PR author's account; has no live reviewer, meaning a claim comment younger than the session timeout and newer than every verdict; and has no commit with this session's `Session:` trailer. `--claim` posts the claim comment and resolves races as for issues; no `wip` label.

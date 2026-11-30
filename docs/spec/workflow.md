@@ -15,9 +15,12 @@ A project cannot leave inception until the canary has run, so every required che
 The runner is a scheduled process in infra ([ADR-0019](../adr/0019-runner-heartbeat.md)). Every tick (default 30 minutes), for each project found by topic `mandate` on the owners in `~/.config/mandate/owners`:
 
 1. Skip it unless `mandate status` says agents may work: active or maintenance, not paused, budget left.
-2. Skip it if `mandate next` returns nothing.
+2. Skip it if neither `mandate next` nor `mandate next --review` returns anything.
 3. Skip it if it already runs `concurrency` live sessions (policy).
-4. Start a session with the prompt in `.mandate/session.md`, authenticated as the owner's App, never as the BDFL.
+4. If `mandate next --review` returns a PR, start a reviewer session with the prompt in `.mandate/review.md`; it counts against `concurrency` and the budget like any session.
+5. If it still runs fewer than `concurrency` and `mandate next` returns an issue, start a session with the prompt in `.mandate/session.md`.
+
+Every session is authenticated as the owner's App, never as the BDFL.
 
 The runner holds no state. Live sessions are counted from claim comments younger than the session timeout, two hours. Sessions spent today are counted from claim comments; at `sessions_per_day` the project is out of budget until the next day.
 
@@ -68,7 +71,7 @@ An ask is anything that waits on the BDFL. Only gated changes are asks.
 
 ## Review tier
 
-A Review-tier PR needs an approving review from a reviewer session: a fresh session that did not author any commit in the PR, started with the review prompt in `.mandate/review.md`. The reviewer posts one PR comment in the form below. `mandate-gate` passes the Review requirement when such an `approve` names the head SHA (at least seven characters), was posted by the PR author's account or the BDFL, and its session id appears in no `Session:` trailer of the PR's commits. A `Mandate review` comment re-runs the PR's failed gate runs.
+A Review-tier PR needs an approving review from a reviewer session: a fresh session that did not author any commit in the PR, started by the runner with the review prompt in `.mandate/review.md`. It takes the PR with `mandate next --review --claim`. The reviewer posts one PR comment in the form below. `mandate-gate` passes the Review requirement when such an `approve` names the head SHA (at least seven characters), was posted by the PR author's account or the BDFL, and its session id appears in no `Session:` trailer of the PR's commits. A `Mandate review` comment re-runs the PR's failed gate runs.
 
 ```
 Mandate review

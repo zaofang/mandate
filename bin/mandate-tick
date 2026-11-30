@@ -7,6 +7,12 @@ start=
 conf=${MANDATE_CONFIG:-$HOME/.config/mandate}
 mandate=$(dirname "$(readlink -f "$0")")/mandate
 
+newid() { od -An -tx1 -N16 /dev/urandom | tr -d ' \n'; }
+launch() { # launch <repo> <session> <prompt file in .mandate/>
+  gh api -H 'Accept: application/vnd.github.raw' "repos/$1/contents/.mandate/$3" | sed "s/\$MANDATE_SESSION/$2/g" |
+    MANDATE_SESSION=$2 nohup "$conf/start" "$1" "$2" >/dev/null 2>&1 &
+}
+
 grep -v '^#' "$conf/owners" | while read -r owner; do
   [[ -z $owner ]] || gh api -X GET search/repositories -f q="topic:mandate user:$owner archived:false" --jq '.items[].full_name'
 done | sort -u | while read -r r; do
@@ -15,10 +21,17 @@ done | sort -u | while read -r r; do
   if [[ -n $why ]]; then echo "skip $r: $why"; continue; fi
   read -r live concurrency < <(sed -nE 's|^live ([0-9]+)/([0-9]+) .*|\1 \2|p' <<<"$s")
   if ((live >= concurrency)); then echo "skip $r: $live/$concurrency sessions live"; continue; fi
+  # A PR waiting for review goes first: it holds finished work.
+  pr=$(GITHUB_REPOSITORY=$r "$mandate" next --review | sed -n 's/^#\([0-9]*\) .*/\1/p')
+  if [[ -n $pr ]]; then
+    id=$(newid)
+    echo "review $r $pr $id"
+    [[ -z $start ]] || launch "$r" "$id" review.md
+    live=$((live + 1))
+    if ((live >= concurrency)); then continue; fi
+  fi
   if [[ -z $(GITHUB_REPOSITORY=$r "$mandate" next) ]]; then echo "skip $r: nothing workable"; continue; fi
-  id=$(od -An -tx1 -N16 /dev/urandom | tr -d ' \n')
+  id=$(newid)
   echo "start $r $id"
-  [[ -n $start ]] || continue
-  gh api -H 'Accept: application/vnd.github.raw' "repos/$r/contents/.mandate/session.md" | sed "s/\$MANDATE_SESSION/$id/g" |
-    MANDATE_SESSION=$id nohup "$conf/start" "$r" "$id" >/dev/null 2>&1 &
+  [[ -z $start ]] || launch "$r" "$id" session.md
 done
