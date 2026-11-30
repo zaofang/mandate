@@ -54,6 +54,7 @@ released_changelog_changed() {
 }
 
 # Removed or added diff lines of one file, without the +/- marker.
+removes_lines() { git diff -U0 "$BASE_REF"...HEAD -- "$1" | awk '/^@@/ {h = 1} h && /^-/ {r = 1} END {exit !r}'; }
 diff_lines() { git diff -U0 "$BASE_REF"...HEAD -- "$2" | grep "^$1[^$1]" | cut -c2- || true; }
 
 # Licence expression allowed: some OR-branch has every identifier in the allow list.
@@ -111,8 +112,12 @@ detectors() {
   # Review
   while read -r path; do
     [[ -n $path ]] || continue
-    awk -F'\t' -v p="${path%/}" '$1 ~ /^[MDR]/ && (index($2, p "/") == 1 || $2 == p) {print $2}' <<<"$changed" |
-      while read -r f; do echo "Review: oracle changed: $f"; done
+    # Appending cases is Auto; removing or changing a line, deleting or moving a file is Review.
+    awk -F'\t' -v p="${path%/}" '$1 ~ /^[MDR]/ && (index($2, p "/") == 1 || $2 == p) {print substr($1, 1, 1) "\t" $2}' <<<"$changed" |
+      while IFS=$'\t' read -r st f; do
+        [[ $st != M ]] || removes_lines "$f" || continue
+        echo "Review: oracle changed: $f"
+      done
   done < <(list oracles)
   while read -r pair; do
     [[ -n $pair ]] || continue

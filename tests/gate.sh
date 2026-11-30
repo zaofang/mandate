@@ -72,6 +72,11 @@ project; echo x >"$dir/README.md"; commit change; BODY=$'Closes #2\nTier: Gate' 
 # Review
 project; echo 'check one, looser' >"$dir/tests/one.sh"; commit change; expect Review "oracle edited"
 project; rm "$dir/tests/one.sh"; commit change; expect Review "oracle deleted"
+project; echo 'check two' >>"$dir/tests/one.sh"; commit change; expect Auto "case appended to an oracle"
+project; printf 'check zero\n' | cat - "$dir/tests/one.sh" >"$dir/t" && mv "$dir/t" "$dir/tests/one.sh"; commit change; expect Auto "case inserted into an oracle"
+project; printf 'check one\n\n' >"$dir/tests/one.sh"; echo 'check two' >>"$dir/tests/one.sh"; git -C "$dir" add -A; git -C "$dir" -c user.name=t -c user.email=t@t commit -qm base2; git -C "$dir" branch -qf base
+sed -i '2d' "$dir/tests/one.sh"; commit change; expect Review "blank line removed from an oracle"
+project; git -C "$dir" mv tests/one.sh tests/uno.sh; commit change; expect Review "oracle moved"
 project; sed -i 's/1e-9/1e-3/' "$dir/src/x.rs"; commit change; expect Review "tolerance changed"
 project; printf 'name: ci\non: pull_request\n' >"$dir/.github/workflows/ci.yml"; commit change; expect Gate "project workflow"
 project; printf -- '---\nid: 0002\nsupersedes: 0001\n---\n' >"$dir/docs/adr/0002-x.md"; commit change; expect Review "superseding ADR"
