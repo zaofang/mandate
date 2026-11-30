@@ -63,10 +63,10 @@ order=$(for _ in 1 2 3 4 5 6 7 8; do "$root/bin/mandate" next --claim | head -n1
 check "next order and skips" "#5 #4 #3 #2 #8 #9 #6" "$order"
 check "claim labels wip and records the session" "1" "$(grep -c 'issues/6/comments -f body=Mandate claim' "$GH_LOG")"
 : >"$fix/wip"
-echo '[{"id": 150, "body": "Mandate claim\nSession: other"}, {"id": 200, "body": "Mandate claim\nSession: s"}]' >"$fix/comments-5.json"
+printf '%s\n' '[{"id": 150, "body": "Mandate claim\nSession: other"}, {"id": 200, "body": "Mandate claim\nSession: s"}]' >"$fix/comments-5.json"
 check "a later claim loses the race and picks again" "#4 next" "$("$root/bin/mandate" next --claim | head -n1)"
 check "the losing claim comment is deleted" "1" "$(grep -c 'DELETE repos/o/r/issues/comments/200' "$GH_LOG")"
-check "claim needs a session" "rc=1" "$(MANDATE_SESSION= "$root/bin/mandate" next --claim 2>/dev/null; echo "rc=$?")"
+check "claim needs a session" "rc=1" "$(MANDATE_SESSION='' "$root/bin/mandate" next --claim 2>/dev/null; echo "rc=$?")"
 unset GITHUB_REPOSITORY FIX MANDATE_SESSION
 rm -rf "$fix"
 
