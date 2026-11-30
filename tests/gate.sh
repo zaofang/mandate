@@ -91,9 +91,9 @@ HEAD_SHA=$(git -C "$dir" rev-parse HEAD) COMMENTS=$(review "$(git -C "$dir" rev-
 
 requested() { grep -c 'pulls/1/requested_reviewers' "$GH_LOG"; }
 : >"$GH_LOG"; project; echo x >"$dir/tests/one.sh"; commit change; expect blocked "Review without a verdict"
-[[ $(requested) == 1 ]] && echo "ok   Review requests the BDFL's review" || { echo "FAIL Review requests the BDFL's review"; failures=$((failures + 1)); }
+if [[ $(requested) == 1 ]]; then echo "ok   Review requests the BDFL's review"; else echo "FAIL Review requests the BDFL's review"; failures=$((failures + 1)); fi
 : >"$GH_LOG"; project; echo x >"$dir/tests/one.sh"; commit change; REVIEW=APPROVED expect open "Review approved by the BDFL"
-[[ $(requested) == 0 ]] && echo "ok   approved Review requests nobody" || { echo "FAIL approved Review requests nobody"; failures=$((failures + 1)); }
+if [[ $(requested) == 0 ]]; then echo "ok   approved Review requests nobody"; else echo "FAIL approved Review requests nobody"; failures=$((failures + 1)); fi
 
 rm -rf "$stub"
 exit $((failures > 0))
