@@ -31,6 +31,11 @@ case "$method $path" in
   GET\ repos/o/r/issues/*/comments*) n=${path#repos/o/r/issues/}; n=${n%%/*}
     f=$(cat "$FIX/comments-$n.json" 2>/dev/null || echo '[{"id": 200, "body": "Mandate claim\nSession: s"}]') ;;
   GET\ repos/o/r/issues/*) n=${path#repos/o/r/issues/}; f=$(jq ".[] | select(.number == $n)" "$FIX/issues.json") ;;
+  "GET repos/o/r/pulls?state=open&per_page=100") f=$(cat "$FIX/pulls.json" 2>/dev/null || echo '[]') ;;
+  GET\ repos/o/r/pulls/*/commits*) n=${path#repos/o/r/pulls/}; f=$(cat "$FIX/commits-${n%%/*}.json") ;;
+  GET\ repos/o/r/pulls/*/reviews) n=${path#repos/o/r/pulls/}; f=$(cat "$FIX/reviews-${n%%/*}.json" 2>/dev/null || echo '[]') ;;
+  GET\ repos/o/r/pulls/*) n=${path#repos/o/r/pulls/}; f=$(jq ".[] | select(.number == $n)" "$FIX/pulls.json") ;;
+  GET\ repos/o/r/commits/*) c=${path#repos/o/r/commits/}; f=$(cat "$FIX/checks-${c%%/*}.json" 2>/dev/null || echo '{"check_runs": []}') ;;
   *) f='{}' ;;
 esac
 jq -r "$jqx" <<<"$f"
@@ -54,7 +59,8 @@ cat >"$fix/issues.json" <<JSON
   {"number": 13, "title": "blocked", "labels": [{"name": "blocked"}], $m},
   {"number": 14, "title": "later", "labels": [{"name": "later"}]},
   {"number": 15, "title": "a PR", "labels": [{"name": "bug"}], "pull_request": {}},
-  {"number": 16, "title": "env", "labels": [{"name": "needs-env"}, {"name": "bug"}]}
+  {"number": 16, "title": "env", "labels": [{"name": "needs-env"}, {"name": "bug"}]},
+  {"number": 17, "title": "stuck PR", "labels": [], "pull_request": {}}
 ]
 JSON
 : >"$fix/wip"
@@ -66,6 +72,22 @@ check "claim labels wip and records the session" "1" "$(grep -c 'issues/6/commen
 printf '%s\n' '[{"id": 150, "body": "Mandate claim\nSession: other"}, {"id": 200, "body": "Mandate claim\nSession: s"}]' >"$fix/comments-5.json"
 check "a later claim loses the race and picks again" "#4 next" "$("$root/bin/mandate" next --claim | head -n1)"
 check "the losing claim comment is deleted" "1" "$(grep -c 'DELETE repos/o/r/issues/comments/200' "$GH_LOG")"
+rm "$fix/comments-5.json"
+printf '5\n4\n' >"$fix/wip"
+echo '[{"number": 15, "head": {"sha": "aaa"}, "mergeable_state": "clean"}, {"number": 17, "head": {"sha": "bbb"}, "mergeable_state": "dirty"}]' >"$fix/pulls.json"
+mine='[{"commit": {"message": "fix\n\nSession: s"}}]'
+printf "%s\n" "$mine" >"$fix/commits-15.json"
+printf "%s\n" "$mine" >"$fix/commits-17.json"
+echo '{"check_runs": [{"name": "ci", "conclusion": "failure"}]}' >"$fix/checks-aaa.json"
+check "own red PR after reverse and next" "#15 a PR" "$("$root/bin/mandate" next | head -n1)"
+check "own red PR is returned, not claimed" "#15 a PR|0" "$("$root/bin/mandate" next --claim | head -n1)|$(grep -c '^15$' "$fix/wip")"
+echo '{"check_runs": [{"name": "mandate-gate", "conclusion": "failure"}]}' >"$fix/checks-aaa.json"
+check "a red gate is waiting, not failing; then own unmergeable PR" "#17 stuck PR" "$("$root/bin/mandate" next | head -n1)"
+echo '[{"state": "CHANGES_REQUESTED"}]' >"$fix/reviews-15.json"
+check "requested changes count as red" "#15 a PR" "$("$root/bin/mandate" next | head -n1)"
+rm "$fix/reviews-15.json"
+printf '%s\n' '[{"commit": {"message": "x\n\nSession: other"}}]' >"$fix/commits-17.json"
+check "another session's PRs are not ours" "#3 handoff" "$("$root/bin/mandate" next | head -n1)"
 check "claim needs a session" "rc=1" "$(MANDATE_SESSION='' "$root/bin/mandate" next --claim 2>/dev/null; echo "rc=$?")"
 unset GITHUB_REPOSITORY FIX MANDATE_SESSION
 rm -rf "$fix"

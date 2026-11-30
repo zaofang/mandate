@@ -14,8 +14,10 @@ pages() { # pages <path?query> <jq>: every page of a list endpoint
   done
 }
 
-pick() { # pick [skip...]: number of the next workable issue, in the order of docs/spec/cli.md#mandate-next
-  pages "repos/$repo/issues?state=open" '.[]' | jq -s -r --argjson skip "[$(IFS=,; echo "$*")]" '
+pick() { # pick <max rank> [skip...]: number of the next workable issue, in the order of docs/spec/cli.md#mandate-next
+  local max=$1
+  shift
+  pages "repos/$repo/issues?state=open" '.[]' | jq -s -r --argjson max "$max" --argjson skip "[$(IFS=,; echo "$*")]" '
     def deps: [(.body // "") | scan("Depends on #([0-9]+)") | .[0] | tonumber];
     map(.number) as $open
     | (map(deps) | add // []) as $wanted
@@ -25,29 +27,55 @@ pick() { # pick [skip...]: number of the next workable issue, in the order of do
         | select($ls - ["wip", "blocked", "needs-env", "gate", "control"] == $ls)
         | select(any(deps[]; . as $d | $open | index($d)) | not)
         | .rank = ([["reverse", "next", "handoff", "bug"] | to_entries[] | select(.value as $l | $ls | index($l)) | .key] | min // 4)
-        | select(.rank < 4 or .milestone != null)
+        | select(.rank <= $max and (.rank < 4 or .milestone != null))
         | .dependents = (.number as $n | [$wanted[] | select(. == $n)] | length))
     | sort_by(.rank, -.dependents, .number) | first | .number // empty'
 }
 
+own_pr() { # the session's own open PR with failing checks or requested changes, else one that no longer merges
+  [[ -n ${MANDATE_SESSION:-} ]] || return 0
+  local n sha red=() stuck=()
+  while read -r n sha; do
+    gh api "repos/$repo/pulls/$n/commits?per_page=100" --jq '.[].commit.message' | grep -qx "Session: $MANDATE_SESSION" || continue
+    if [[ $(gh api "repos/$repo/commits/$sha/check-runs?per_page=100" \
+      --jq '[.check_runs[] | select(.conclusion == "failure" and .name != "mandate-gate")] | length') != 0 ||
+      $(gh api "repos/$repo/pulls/$n/reviews" --jq '[.[] | select(.state == "CHANGES_REQUESTED")] | length') != 0 ]]; then
+      red+=("$n")
+    elif [[ $(gh api "repos/$repo/pulls/$n" --jq .mergeable_state) == dirty ]]; then
+      stuck+=("$n")
+    fi
+  done < <(gh api "repos/$repo/pulls?state=open&per_page=100" --jq '.[] | "\(.number) \(.head.sha)"')
+  echo "${red[0]:-${stuck[0]:-}}"
+}
+
 show() { gh api "repos/$repo/issues/$1" --jq '"#\(.number) \(.title)\n\n\(.body // "")"'; }
 
+claim() { # claim <max rank>: claim the first workable issue up to that rank, print it and exit
+  local n id at since first skip=()
+  while n=$(pick "$1" "${skip[@]}") && [[ -n $n ]]; do
+    gh api -X POST "repos/$repo/issues/$n/labels" -f "labels[]=wip" >/dev/null
+    read -r id at < <(gh api -X POST "repos/$repo/issues/$n/comments" -f body=$'Mandate claim\nSession: '"$MANDATE_SESSION" \
+      --jq '"\(.id) \(.created_at)"')
+    since=$(jq -rn --arg at "$at" '$at | fromdateiso8601 - 120 | todate')
+    first=$(gh api "repos/$repo/issues/$n/comments?since=$since&per_page=100" \
+      --jq '[.[] | select(.body | startswith("Mandate claim"))] | min_by(.id) | .id')
+    if [[ $first == "$id" ]]; then show "$n"; exit 0; fi
+    gh api -X DELETE "repos/$repo/issues/comments/$id" >/dev/null
+    skip+=("$n")
+  done
+}
+
+# reverse and next issues, then the session's own PRs (already held, so never claimed), then the rest
 if [[ -z $claim ]]; then
-  n=$(pick)
+  n=$(pick 1)
+  [[ -n $n ]] || n=$(own_pr)
+  [[ -n $n ]] || n=$(pick 4)
   [[ -z $n ]] || show "$n"
   exit 0
 fi
 
-session=${MANDATE_SESSION:?mandate next --claim: set MANDATE_SESSION}
-skip=()
-while n=$(pick "${skip[@]}") && [[ -n $n ]]; do
-  gh api -X POST "repos/$repo/issues/$n/labels" -f "labels[]=wip" >/dev/null
-  read -r id at < <(gh api -X POST "repos/$repo/issues/$n/comments" -f body=$'Mandate claim\nSession: '"$session" \
-    --jq '"\(.id) \(.created_at)"')
-  since=$(jq -rn --arg at "$at" '$at | fromdateiso8601 - 120 | todate')
-  first=$(gh api "repos/$repo/issues/$n/comments?since=$since&per_page=100" \
-    --jq '[.[] | select(.body | startswith("Mandate claim"))] | min_by(.id) | .id')
-  if [[ $first == "$id" ]]; then show "$n"; exit 0; fi
-  gh api -X DELETE "repos/$repo/issues/comments/$id" >/dev/null
-  skip+=("$n")
-done
+: "${MANDATE_SESSION:?mandate next --claim: set MANDATE_SESSION}"
+claim 1
+n=$(own_pr)
+[[ -z $n ]] || { show "$n"; exit 0; }
+claim 4
