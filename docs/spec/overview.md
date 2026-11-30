@@ -43,7 +43,7 @@ Every change is in one tier. Unsure: the higher one.
 | G1 Direction | `VISION.md`: premise, goals, non-goals, success criteria, principles, status |
 | G2 Published contracts | A breaking change to anything released or frozen: public API of a released version, file and save formats, wire protocols, names listed as frozen in `.mandate/policy.yml` |
 | G3 Releases | Release PRs, version fields, tags, published packages and builds |
-| G4 Enforcement | `.mandate/`, `CLAUDE.md`, CODEOWNERS, rulesets, the `mandate-*` and `agent-pr` workflows, runner credentials and permissions |
+| G4 Enforcement | `.mandate/`, `CLAUDE.md`, CODEOWNERS, rulesets, the `mandate-*`, `agent-push` and `agent-pr` workflows, runner credentials and permissions |
 | G5 Outside world | Spending (budget increases, paid services), accounts, the project's licence, dependencies or data outside the licence allowlist, accepting terms, anything sent beyond the repository in the BDFL's name |
 
 G4 exists so agents cannot remove the other gates. It covers the files that hold rules, not all of `.github/`.
