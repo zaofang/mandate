@@ -32,9 +32,7 @@ Agents push branches; they never open PRs or submit reviews. The `agent-pr` work
 /.mandate/                         @<bdfl>
 /.github/CODEOWNERS                @<bdfl>
 /.github/rulesets/                 @<bdfl>
-/.github/workflows/mandate-*.yml   @<bdfl>
-/.github/workflows/agent-pr.yml    @<bdfl>
-/.github/workflows/release.yml     @<bdfl>
+/.github/workflows/                @<bdfl>
 # profile entries follow (G2 contract paths, if any are path-shaped)
 ```
 
@@ -60,7 +58,6 @@ Tag ruleset: `v*` tags only by the owner's App, through `release.yml`.
 | G5: new Cargo dependency whose licence expression has no branch inside `licences.allow` | Gate |
 | Existing content under an `oracles` path changed or deleted; a line naming a listed tolerance changed | Review |
 | An ADR with `supersedes:` | Review |
-| Workflow file changed outside G4 | Review |
 | More than 400 changed lines, lockfiles and generated files excluded | Review |
 
 `CODEOWNERS` and `policy.yml` are read from the base branch, so a PR is judged by the rules it would change. Gate passes when the `bdfl` account has approved the head commit. Review passes when a `Mandate review` comment with `approve` names the head SHA and its session wrote none of the PR's commits ([workflow](workflow.md#review-tier)), or when the BDFL has approved the head commit; while neither has, the gate requests the BDFL's review. The stated tier (`Tier:` line in the PR body) may be higher than detected, never lower. `mandate-gate --explain` prints the tier and each reason.
@@ -104,11 +101,11 @@ What holds each rule. Enforced: GitHub refuses the violation. Partial: refused f
 | Act as the BDFL | `agent-pr` opens PRs as the App; the runner uses App tokens only; commands checked against `bdfl` login | Partial | A degraded runner acting through the BDFL's account can approve or post commands |
 | Push to the default branch, force-push a branch with an open PR, or rewrite published history | Default-branch ruleset | Partial | Force-pushing an agent branch with an open PR is not refused |
 | Create tags or releases except through the release procedure | Tag ruleset; bypass key in a `main`-only environment | Partial | A GitHub release on an existing tag is not refused |
-| Weaken enforcement | CODEOWNERS on G4 paths; ratchets in `mandate-check` | Partial | Workflows outside G4 can be weakened in a Review-tier PR |
+| Weaken enforcement | CODEOWNERS on G4 paths, every workflow among them; ratchets in `mandate-check` | Partial | Ratchets other than required-check jobs are not built |
 | Spend money, create accounts, accept terms, or send anything beyond the repository | App has no access to payment or account systems; G5 detectors | Partial | A session with network access can reach outside services; licence detection covers Cargo only |
 | Change another repository except by opening issues there | App installed only on Mandate repositories | Partial | Degraded runners reach every repository the BDFL can |
 | Delete issues, docs, or branches with open PRs | Docs change only by PR; App has no administration permission | Partial | Branch deletion is not refused |
-| Gated changes merge only with BDFL approval | Code-owner review; `mandate-gate`; required-check names unique (`mandate-check`) | Enforced | Detectors cover only what they test for; unique names hold only if GitHub requires every run of a required name to pass, not yet recorded from a canary (#95) |
+| Gated changes merge only with BDFL approval | Code-owner review; `mandate-gate`; every workflow code-owned and required-check names unique, so no job can stand in for a required check | Enforced | Detectors cover only what they test for |
 | Review-tier changes get an independent review | `mandate-gate` | Partial | Reviewer and author share the App identity; independence rests on `Session:` trailers, which a session could omit |
 | An ADR's Decision is never edited | `mandate-check` | Enforced | |
 | One issue per PR; stay inside the issue | | Contract | |

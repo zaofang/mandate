@@ -73,7 +73,7 @@ project; echo x >"$dir/README.md"; commit change; BODY=$'Closes #2\nTier: Gate' 
 project; echo 'check one, looser' >"$dir/tests/one.sh"; commit change; expect Review "oracle edited"
 project; rm "$dir/tests/one.sh"; commit change; expect Review "oracle deleted"
 project; sed -i 's/1e-9/1e-3/' "$dir/src/x.rs"; commit change; expect Review "tolerance changed"
-project; printf 'name: ci\non: pull_request\n' >"$dir/.github/workflows/ci.yml"; commit change; expect Review "project workflow"
+project; printf 'name: ci\non: pull_request\n' >"$dir/.github/workflows/ci.yml"; commit change; expect Gate "project workflow"
 project; printf -- '---\nid: 0002\nsupersedes: 0001\n---\n' >"$dir/docs/adr/0002-x.md"; commit change; expect Review "superseding ADR"
 project; seq 401 >"$dir/big.txt"; commit change; expect Review "over 400 lines"
 project; seq 401 >"$dir/Cargo.lock"; commit change; expect Auto "lockfile lines not counted"
