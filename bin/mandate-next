@@ -1,0 +1,53 @@
+#!/usr/bin/env bash
+# mandate next [--claim]: the next workable issue (number, title, body); --claim labels it wip and records the session.
+set -euo pipefail
+
+claim=
+[[ ${1:-} == --claim ]] && claim=1
+repo=$("$(dirname "$(readlink -f "$0")")/mandate-repo")
+
+pages() { # pages <path?query> <jq>: every page of a list endpoint
+  local p=1 out
+  while out=$(gh api "$1&per_page=100&page=$p" --jq "$2") && [[ -n $out ]]; do
+    echo "$out"
+    p=$((p + 1))
+  done
+}
+
+pick() { # pick [skip...]: number of the next workable issue, in the order of docs/spec/cli.md#mandate-next
+  pages "repos/$repo/issues?state=open" '.[]' | jq -s -r --argjson skip "[$(IFS=,; echo "$*")]" '
+    def deps: [(.body // "") | scan("Depends on #([0-9]+)") | .[0] | tonumber];
+    map(.number) as $open
+    | (map(deps) | add // []) as $wanted
+    | map(select(.pull_request | not)
+        | [.labels[].name] as $ls
+        | select(.number as $n | $skip | index($n) | not)
+        | select($ls - ["wip", "blocked", "needs-env", "gate", "control"] == $ls)
+        | select(any(deps[]; . as $d | $open | index($d)) | not)
+        | .rank = ([["reverse", "next", "handoff", "bug"] | to_entries[] | select(.value as $l | $ls | index($l)) | .key] | min // 4)
+        | select(.rank < 4 or .milestone != null)
+        | .dependents = (.number as $n | [$wanted[] | select(. == $n)] | length))
+    | sort_by(.rank, -.dependents, .number) | first | .number // empty'
+}
+
+show() { gh api "repos/$repo/issues/$1" --jq '"#\(.number) \(.title)\n\n\(.body // "")"'; }
+
+if [[ -z $claim ]]; then
+  n=$(pick)
+  [[ -z $n ]] || show "$n"
+  exit 0
+fi
+
+session=${MANDATE_SESSION:?mandate next --claim: set MANDATE_SESSION}
+skip=()
+while n=$(pick "${skip[@]}") && [[ -n $n ]]; do
+  gh api -X POST "repos/$repo/issues/$n/labels" -f "labels[]=wip" >/dev/null
+  read -r id at < <(gh api -X POST "repos/$repo/issues/$n/comments" -f body=$'Mandate claim\nSession: '"$session" \
+    --jq '"\(.id) \(.created_at)"')
+  since=$(jq -rn --arg at "$at" '$at | fromdateiso8601 - 120 | todate')
+  first=$(gh api "repos/$repo/issues/$n/comments?since=$since&per_page=100" \
+    --jq '[.[] | select(.body | startswith("Mandate claim"))] | min_by(.id) | .id')
+  if [[ $first == "$id" ]]; then show "$n"; exit 0; fi
+  gh api -X DELETE "repos/$repo/issues/comments/$id" >/dev/null
+  skip+=("$n")
+done

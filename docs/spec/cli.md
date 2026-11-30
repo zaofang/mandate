@@ -36,3 +36,5 @@ Picks from the active milestone and from `reverse`, `next`, `handoff` and `bug` 
 When normative debt is in its ratchet ([workflow](workflow.md#normative-debt)), only issues that reduce it are workable.
 
 `--claim` writes the label, then re-reads the issue; if another session's claim comment precedes its own, it releases and picks again.
+
+A claim comment's first line is `Mandate claim`; a later line is `Session: <id>`, from `MANDATE_SESSION`. A claim older than two minutes is not a rival: the race is only between claims made together.

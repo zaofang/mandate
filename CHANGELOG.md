@@ -4,6 +4,7 @@
 
 ### Added
 - `mandate` dispatcher and `mandate tier [pr]`.
+- `mandate next [--claim]`: reverse, next, handoff, bug, then the milestone issue most depended on; skips held and waiting issues; claims resolve races by first claim comment.
 - Template CODEOWNERS and ruleset JSON in `template/.github/`.
 - Spec draft: overview, artifacts, workflow, agent contract, enforcement, profiles, CLI.
 - ADRs 0001 to 0013.
