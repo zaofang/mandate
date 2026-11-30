@@ -22,6 +22,8 @@ Secrets that can pass a gate (the tag-bypass key used by `release.yml`) live in 
 
 Agents push branches; they never open PRs or submit reviews. The `agent-pr` workflow opens a PR as the App for every push to `agent/**` or `claude/**` if none is open, so every agent PR is authored by `<app>[bot]` and the BDFL can approve it ([ADR-0015](../adr/0015-agent-prs-opened-by-app.md)).
 
+A `push` runs the pushed branch's copy of a workflow, so no workflow triggered by `push` reads a secret. The push runs `agent-push`, which holds none; its completion triggers `agent-pr` through `workflow_run`, which always runs the default branch's copy. The App key is a secret of the `agent-pr` environment, whose deployment branches are the default branch only.
+
 ## Path gates
 
 `.github/CODEOWNERS` assigns G1 and G4 paths to the BDFL. No catch-all.
@@ -105,6 +107,7 @@ What holds each rule. Enforced: GitHub refuses the violation. Partial: refused f
 | Spend money, create accounts, accept terms, or send anything beyond the repository | App has no access to payment or account systems; G5 detectors | Partial | A session with network access can reach outside services; licence detection covers Cargo only |
 | Change another repository except by opening issues there | App installed only on Mandate repositories | Partial | Degraded runners reach every repository the BDFL can |
 | Delete issues, docs, or branches with open PRs | Docs change only by PR; App has no administration permission | Partial | Branch deletion is not refused |
+| Gate-passing secrets are read only by the default branch's workflows | App key in the `agent-pr` environment limited to the default branch; `agent-pr` runs on `workflow_run` | Enforced | Holds once the BDFL moves the key into the environment |
 | Gated changes merge only with BDFL approval | Code-owner review; `mandate-gate`; every workflow code-owned and required-check names unique, so no job can stand in for a required check | Enforced | Detectors cover only what they test for |
 | Review-tier changes get an independent review | `mandate-gate` | Partial | Reviewer and author share the App identity; independence rests on `Session:` trailers, which a session could omit |
 | An ADR's Decision is never edited | `mandate-check` | Enforced | |
