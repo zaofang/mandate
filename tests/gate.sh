@@ -91,9 +91,12 @@ HEAD_SHA=$(git -C "$dir" rev-parse HEAD) COMMENTS=$(review "$(git -C "$dir" rev-
 
 requested() { grep -c 'pulls/1/requested_reviewers' "$GH_LOG"; }
 : >"$GH_LOG"; project; echo x >"$dir/tests/one.sh"; commit change; expect blocked "Review without a verdict"
-if [[ $(requested) == 1 ]]; then echo "ok   Review requests the BDFL's review"; else echo "FAIL Review requests the BDFL's review"; failures=$((failures + 1)); fi
+if [[ $(requested) == 0 ]]; then echo "ok   Review leaves the BDFL out"; else echo "FAIL Review leaves the BDFL out"; failures=$((failures + 1)); fi
+if grep -q 'POST repos/o/r/issues/1/labels -f labels\[\]=review' "$GH_LOG"; then echo "ok   Review labels the PR review"; else echo "FAIL Review labels the PR review"; failures=$((failures + 1)); fi
 : >"$GH_LOG"; project; echo x >"$dir/tests/one.sh"; commit change; REVIEW=APPROVED expect open "Review approved by the BDFL"
 if [[ $(requested) == 0 ]]; then echo "ok   approved Review requests nobody"; else echo "FAIL approved Review requests nobody"; failures=$((failures + 1)); fi
+: >"$GH_LOG"; project; echo x >"$dir/README.md"; commit change; expect open "Auto passes"
+if grep -q 'DELETE repos/o/r/issues/1/labels/review' "$GH_LOG"; then echo "ok   Auto drops the review label"; else echo "FAIL Auto drops the review label"; failures=$((failures + 1)); fi
 
 rm -rf "$stub"
 exit $((failures > 0))

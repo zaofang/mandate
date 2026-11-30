@@ -183,6 +183,10 @@ fi
 echo "tier: $tier"
 [[ -n $fired ]] && echo "$fired"
 
+# `review` marks the PRs a reviewer session should take (mandate next --review).
+label() { gh api -X "$1" "repos/$repo/issues/$PR/labels$2" "${@:3}" >/dev/null 2>&1 || true; }
+if [[ $tier == Review ]]; then label POST '' -f 'labels[]=review'; else label DELETE /review; fi
+
 case $tier in
   Auto) exit 0 ;;
   Gate)
@@ -199,7 +203,6 @@ case $tier in
     elif review_approved; then
       echo "approved by a reviewer session"
     else
-      gh api -X POST "repos/$repo/pulls/$PR/requested_reviewers" -f "reviewers[]=$bdfl" >/dev/null 2>&1 || true
       echo "waiting for an independent Mandate review, or $bdfl, approving $HEAD_SHA"
       exit 1
     fi ;;

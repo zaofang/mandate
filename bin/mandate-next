@@ -1,8 +1,10 @@
 #!/usr/bin/env bash
 # mandate next [--claim]: the next workable issue (number, title, body); --claim labels it wip and records the session.
+# mandate next --review [--claim]: the next Review-tier PR waiting for a reviewer session; --claim records the session.
 set -euo pipefail
 
-claim=
+claim='' review=''
+[[ ${1:-} == --review ]] && { review=1; shift; }
 [[ ${1:-} == --claim ]] && claim=1
 repo=$("$(dirname "$(readlink -f "$0")")/mandate-repo")
 
@@ -55,22 +57,70 @@ own_pr() { # the session's own open PR with failing checks or requested changes,
   echo "${red[0]:-${stuck[0]:-}}"
 }
 
+# The oldest open PR labeled `review` whose head has no verdict, with no live reviewer, that this session did not write.
+# A reviewer is live while its claim is younger than the session timeout and newer than every verdict.
+review_pick() { # review_pick [skip...]
+  local n sha author skip=" $* "
+  while read -r n sha author; do
+    [[ $skip == *" $n "* ]] && continue
+    if [[ -n ${MANDATE_SESSION:-} ]] &&
+      gh api "repos/$repo/pulls/$n/commits?per_page=100" --jq '.[].commit.message' | grep -qx "Session: $MANDATE_SESSION"; then
+      continue
+    fi
+    pages "repos/$repo/issues/$n/comments?" '.[] | {at: .created_at, user: .user.login, body: (.body // "" | gsub("\r"; ""))}' |
+      jq -se --arg sha "$sha" --arg author "$author" --arg stale "$(jq -rn 'now - 7200 | todate')" '
+        map(select(.user == $author and (.body | startswith("Mandate review")))) as $rev
+        | (map(select(.body | startswith("Mandate claim"))) | map(.at) | max) as $claim
+        | ($rev | map(.at) | max) as $last
+        | any($rev[]; ([.body | match("(?m)^Head: *([0-9a-f]{7,})").captures[0].string] | first) as $h
+            | $h != null and ($sha | startswith($h)) and (.body | test("(?m)^Verdict: *(approve|changes)")))
+          or ($claim != null and $claim >= $stale and ($last == null or $claim > $last))' >/dev/null && continue
+    echo "$n"
+    return
+  done < <(gh api "repos/$repo/pulls?state=open&sort=created&direction=asc&per_page=100" \
+    --jq '.[] | select((.draft | not) and any(.labels[]; .name == "review")) | "\(.number) \(.head.sha) \(.user.login)"')
+}
+
+# The claim just posted (id, created_at) on issue or PR $1 is the first made together with it.
+first_claim() {
+  local since first
+  since=$(jq -rn --arg at "$3" '$at | fromdateiso8601 - 120 | todate')
+  first=$(gh api "repos/$repo/issues/$1/comments?since=$since&per_page=100" \
+    --jq '[.[] | select(.body | startswith("Mandate claim"))] | min_by(.id) | .id')
+  [[ $first == "$2" ]]
+}
+
+post_claim() { gh api -X POST "repos/$repo/issues/$1/comments" -f body=$'Mandate claim\nSession: '"$MANDATE_SESSION" --jq '"\(.id) \(.created_at)"'; }
+
 show() { gh api "repos/$repo/issues/$1" --jq '"#\(.number) \(.title)\n\n\(.body // "")"'; }
 
 claim() { # claim <max rank>: claim the first workable issue up to that rank, print it and exit
-  local n id at since first skip=()
+  local n id at skip=()
   while n=$(pick "$1" "${skip[@]}") && [[ -n $n ]]; do
     gh api -X POST "repos/$repo/issues/$n/labels" -f "labels[]=wip" >/dev/null
-    read -r id at < <(gh api -X POST "repos/$repo/issues/$n/comments" -f body=$'Mandate claim\nSession: '"$MANDATE_SESSION" \
-      --jq '"\(.id) \(.created_at)"')
-    since=$(jq -rn --arg at "$at" '$at | fromdateiso8601 - 120 | todate')
-    first=$(gh api "repos/$repo/issues/$n/comments?since=$since&per_page=100" \
-      --jq '[.[] | select(.body | startswith("Mandate claim"))] | min_by(.id) | .id')
-    if [[ $first == "$id" ]]; then show "$n"; exit 0; fi
+    read -r id at < <(post_claim "$n")
+    if first_claim "$n" "$id" "$at"; then show "$n"; exit 0; fi
     gh api -X DELETE "repos/$repo/issues/comments/$id" >/dev/null
     skip+=("$n")
   done
 }
+
+if [[ -n $review ]]; then
+  if [[ -z $claim ]]; then
+    n=$(review_pick)
+    [[ -z $n ]] || show "$n"
+    exit 0
+  fi
+  : "${MANDATE_SESSION:?mandate next --review --claim: set MANDATE_SESSION}"
+  skip=()
+  while n=$(review_pick "${skip[@]}") && [[ -n $n ]]; do
+    read -r id at < <(post_claim "$n")
+    if first_claim "$n" "$id" "$at"; then show "$n"; exit 0; fi
+    gh api -X DELETE "repos/$repo/issues/comments/$id" >/dev/null
+    skip+=("$n")
+  done
+  exit 0
+fi
 
 # reverse and next issues, then the session's own PRs (already held, so never claimed), then the rest
 if [[ -z $claim ]]; then

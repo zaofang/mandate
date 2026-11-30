@@ -62,7 +62,7 @@ Tag ruleset: `v*` tags only by the owner's App, through `release.yml`.
 | An ADR with `supersedes:` | Review |
 | More than 400 changed lines, lockfiles and generated files excluded | Review |
 
-`CODEOWNERS` and `policy.yml` are read from the base branch, so a PR is judged by the rules it would change. Gate passes when the `bdfl` account has approved the head commit. Review passes when a `Mandate review` comment with `approve` names the head SHA and its session wrote none of the PR's commits ([workflow](workflow.md#review-tier)), or when the BDFL has approved the head commit; while neither has, the gate requests the BDFL's review. The stated tier (`Tier:` line in the PR body) may be higher than detected, never lower. `mandate-gate --explain` prints the tier and each reason.
+`CODEOWNERS` and `policy.yml` are read from the base branch, so a PR is judged by the rules it would change. Gate passes when the `bdfl` account has approved the head commit. Review passes when a `Mandate review` comment with `approve` names the head SHA and its session wrote none of the PR's commits ([workflow](workflow.md#review-tier)), or when the BDFL has approved the head commit. The gate labels a Review-tier PR `review`, and removes the label at any other tier, so the runner can start a reviewer session for it. The stated tier (`Tier:` line in the PR body) may be higher than detected, never lower. `mandate-gate --explain` prints the tier and each reason.
 
 In the Mandate repository, `CODEOWNERS` also gates what holds every project's gates: `bin/mandate-check`, `bin/mandate-gate`, `bin/mandate-command`, `bin/mandate-main`, `template/CLAUDE.md`, `template/.mandate/`, `template/.github/`, and the spec files `overview.md`, `agents.md` and `enforcement.md`.
 
