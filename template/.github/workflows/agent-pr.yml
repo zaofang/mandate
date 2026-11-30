@@ -1,10 +1,17 @@
 name: agent-pr
+# Opens a PR as the App for an agent branch. workflow_run always runs the default branch's copy of
+# this file, and the App key lives in the agent-pr environment, limited to the default branch, so no
+# agent branch can run code that reads it.
 on:
-  push:
-    branches: ['agent/**', 'claude/**']
+  workflow_run:
+    workflows: [agent-push]
+    types: [completed]
+permissions: {}
 jobs:
   open:
+    if: github.event.workflow_run.event == 'push' && github.event.workflow_run.head_repository.full_name == github.repository
     runs-on: ubuntu-latest
+    environment: agent-pr
     steps:
       - id: app
         uses: actions/create-github-app-token@v1
@@ -14,8 +21,8 @@ jobs:
       - env:
           GH_TOKEN: ${{ steps.app.outputs.token }}
           REPO: ${{ github.repository }}
-          BRANCH: ${{ github.ref_name }}
-          SHA: ${{ github.sha }}
+          BRANCH: ${{ github.event.workflow_run.head_branch }}
+          SHA: ${{ github.event.workflow_run.head_sha }}
         run: |
           [ -n "$(gh pr list -R "$REPO" --head "$BRANCH" --json number --jq '.[].number')" ] && exit 0
           title=$(gh api "repos/$REPO/commits/$SHA" --jq '.commit.message | split("\n")[0]')
