@@ -3,7 +3,7 @@
 # mandate next --review [--claim]: the next Review-tier PR waiting for a reviewer session; --claim records the session.
 set -euo pipefail
 
-claim= review=
+claim='' review=''
 [[ ${1:-} == --review ]] && { review=1; shift; }
 [[ ${1:-} == --claim ]] && claim=1
 repo=$("$(dirname "$(readlink -f "$0")")/mandate-repo")

@@ -64,13 +64,13 @@ reset; pulls 3:review; comment 3 'app[bot]' 600 $'Mandate claim\nSession: r2'; c
 reset; pulls 3:review; comment 3 'app[bot]' 10800 $'Mandate claim\nSession: r2'; check "a reviewer claim past the timeout is dead" "#3 pr 3" "$(next)"
 reset; pulls 3:review; comment 3 'app[bot]' 900 $'Mandate claim\nSession: r2'; comment 3 'app[bot]' 600 "$(verdict oldhead1 changes)"
 check "a claim before the last verdict is over" "#3 pr 3" "$(next)"
-reset; pulls 3:review 4:review; echo '[{"commit": {"message": "fix\n\nSession: s"}}]' >"$fix/commits-3.json"
+reset; pulls 3:review 4:review; printf '%s\n' '[{"commit": {"message": "fix\n\nSession: s"}}]' >"$fix/commits-3.json"
 check "a session never reviews its own PR" "#4 pr 4" "$(MANDATE_SESSION=s next)"
 
-reset; pulls 3:review; echo '[{"id": 200, "body": "Mandate claim\nSession: s"}]' >"$fix/claims-3.json"
+reset; pulls 3:review; printf '%s\n' '[{"id": 200, "body": "Mandate claim\nSession: s"}]' >"$fix/claims-3.json"
 check "--claim takes the PR" "#3 pr 3" "$(MANDATE_SESSION=s next --claim)"
 check "--claim comments on the PR" "3" "$(cat "$fix/posted")"
-reset; pulls 3:review; echo '[{"id": 150, "body": "Mandate claim\nSession: x"}, {"id": 200, "body": "Mandate claim\nSession: s"}]' >"$fix/claims-3.json"
+reset; pulls 3:review; printf '%s\n' '[{"id": 150, "body": "Mandate claim\nSession: x"}, {"id": 200, "body": "Mandate claim\nSession: s"}]' >"$fix/claims-3.json"
 check "a rival claim made together wins" "" "$(MANDATE_SESSION=s next --claim)"
 check "the losing claim is deleted" "repos/o/r/issues/comments/200" "$(cat "$fix/deleted")"
 
