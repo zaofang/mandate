@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- `mandate-check` fails when a required check could be reported by more than one job, so a look-alike job cannot stand in for `mandate-gate` or `mandate-check`.
 - `mandate next` puts the session's own red or unmergeable PRs after `reverse` and `next` issues.
 
 ### Added

@@ -71,7 +71,7 @@ In the Mandate repository, `CODEOWNERS` also gates what holds every project's ga
 
 Checks that only move one way, run in `mandate-check`:
 
-- Required checks named in the ruleset are jobs that run on every `pull_request` with no path or branch filter.
+- Required checks named in the ruleset are jobs that run on every `pull_request` with no path or branch filter, and no other job in any workflow, whatever its trigger, can report the same name. A job name with an expression can report a check unless some literal part of it is not in the check's name.
 - Test and case counts under `oracles` do not fall, except in a Review-tier PR.
 - Normative debt per profile does not grow across two digests ([workflow](workflow.md#normative-debt)).
 - At most three `parked` components.
@@ -108,7 +108,7 @@ What holds each rule. Enforced: GitHub refuses the violation. Partial: refused f
 | Spend money, create accounts, accept terms, or send anything beyond the repository | App has no access to payment or account systems; G5 detectors | Partial | A session with network access can reach outside services; licence detection covers Cargo only |
 | Change another repository except by opening issues there | App installed only on Mandate repositories | Partial | Degraded runners reach every repository the BDFL can |
 | Delete issues, docs, or branches with open PRs | Docs change only by PR; App has no administration permission | Partial | Branch deletion is not refused |
-| Gated changes merge only with BDFL approval | Code-owner review; `mandate-gate` | Enforced | Detectors cover only what they test for |
+| Gated changes merge only with BDFL approval | Code-owner review; `mandate-gate`; required-check names unique (`mandate-check`) | Enforced | Detectors cover only what they test for; unique names hold only if GitHub requires every run of a required name to pass, not yet recorded from a canary (#95) |
 | Review-tier changes get an independent review | `mandate-gate` | Partial | Reviewer and author share the App identity; independence rests on `Session:` trailers, which a session could omit |
 | An ADR's Decision is never edited | `mandate-check` | Enforced | |
 | One issue per PR; stay inside the issue | | Contract | |

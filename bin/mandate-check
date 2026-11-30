@@ -77,20 +77,30 @@ if [[ -f .mandate/version && -f .mandate/agents.md ]]; then
   [[ -z $pinned || $(cat .mandate/agents.md) == "$pinned" ]] || fail ".mandate/agents.md differs from the pinned version; run mandate sync"
 fi
 
-# Every required check names a job that runs on every pull_request, unfiltered.
-jobs=$(for w in .github/workflows/*.yml .github/workflows/*.yaml; do
-  if [[ -e $w ]]; then yq -o=json '.' "$w"; fi
-done | jq -rs '
+# Every required check names a job that runs on every pull_request, unfiltered, and is the only job that could
+# report that name: GitHub matches a required check by name and app alone, so a second job could stand in for it.
+workflows=$(for w in .github/workflows/*.yml .github/workflows/*.yaml; do
+  if [[ -e $w ]]; then yq -o=json '.' "$w" | jq -c --arg file "$w" '{file: $file, on, jobs: (.jobs // {})}'; fi
+done | jq -s '.')
+jobs=$(jq -r '
   .[] | select(
     (.on | if type == "string" then . == "pull_request"
            elif type == "array" then index("pull_request") != null
            else has("pull_request") and ((.pull_request // {}) | (has("paths") or has("paths-ignore") or has("branches") or has("branches-ignore")) | not)
            end))
-  | .jobs | to_entries[] | .value.name // .key')
+  | .jobs | to_entries[] | .value.name // .key' <<<"$workflows")
 for r in .github/rulesets/*.json; do
   [[ -e $r ]] || break
   for ctx in $(jq -r '.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' "$r"); do
     grep -qxF "$ctx" <<<"$jobs" || fail "$r: required check $ctx is not a job run on every pull_request"
+    # A name with an expression could be $ctx unless some literal part of it is not in $ctx.
+    reporters=$(jq -r --arg c "$ctx" '
+      .[] | .file as $f | .jobs | to_entries[] | (.value.name // .key | tostring) as $n
+      | select($n == $c or ($n | test("\\$\\{\\{")) and ([$n | splits("\\$\\{\\{.*?\\}\\}")] | all(. as $p | $c | contains($p))))
+      | "\($f): \(.key)"' <<<"$workflows")
+    if (($(wc -l <<<"$reporters") > 1)); then
+      fail "$r: required check $ctx can be reported by more than one job: $(paste -sd, <<<"$reporters")"
+    fi
   done
 done
 
