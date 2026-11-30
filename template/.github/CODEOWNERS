@@ -6,5 +6,6 @@
 /.github/rulesets/                 @BDFL
 /.github/workflows/mandate-*.yml   @BDFL
 /.github/workflows/agent-pr.yml    @BDFL
+/.github/workflows/agent-push.yml  @BDFL
 /.github/workflows/release.yml     @BDFL
 # profile entries follow (G2 contract paths, if any are path-shaped)

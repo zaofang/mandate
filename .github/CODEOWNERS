@@ -6,6 +6,7 @@
 /.github/rulesets/                 @amteb
 /.github/workflows/mandate-*.yml   @amteb
 /.github/workflows/agent-pr.yml    @amteb
+/.github/workflows/agent-push.yml  @amteb
 /.github/workflows/release.yml     @amteb
 # framework: what holds the gates of every project
 /bin/mandate-check                 @amteb

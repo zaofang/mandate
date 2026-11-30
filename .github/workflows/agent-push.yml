@@ -1,0 +1,12 @@
+name: agent-push
+# Unprivileged: runs the pushed branch's copy of this file, so it holds no secret.
+# Its completion triggers agent-pr, which runs from the default branch.
+on:
+  push:
+    branches: ['agent/**', 'claude/**']
+permissions: {}
+jobs:
+  pushed:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "pushed $GITHUB_REF_NAME"
