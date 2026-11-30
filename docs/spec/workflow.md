@@ -71,7 +71,7 @@ An ask is anything that waits on the BDFL. Only gated changes are asks.
 
 ## Review tier
 
-A Review-tier PR needs an approving review from a reviewer session: a fresh session that did not author any commit in the PR, started by the runner with the review prompt in `.mandate/review.md`. It takes the PR with `mandate next --review --claim`. The reviewer posts one PR comment in the form below. `mandate-gate` passes the Review requirement when such an `approve` names the head SHA (at least seven characters), was posted by the PR author's account or the BDFL, and its session id appears in no `Session:` trailer of the PR's commits. A `Mandate review` comment re-runs the PR's failed gate runs.
+A Review-tier PR needs an approving review from a reviewer session: a fresh session that did not author any commit in the PR, started by the runner with the review prompt in `.mandate/review.md`. It takes the PR with `mandate next --review --claim`. The reviewer posts one PR comment in the form below. `mandate-gate` passes the Review requirement when such an `approve` names the head SHA (at least seven characters), was posted by the PR author's account or the BDFL, and its session id appears in no `Session:` line of the PR's commits. A `Mandate review` comment re-runs the PR's failed gate runs.
 
 ```
 Mandate review
@@ -136,9 +136,10 @@ Agents never post commands.
 ## Branches and PRs
 
 - Branch names are free; runners may pin them. The issue link is `Closes #N` in the PR body.
+- A commit's sessions are its lines `Session: <id>`, anywhere in its message: GitHub appends `Co-authored-by:` to a squash in a paragraph of its own, so on `main` they are not git trailers.
 - One issue per PR. Body: `Closes #N`, tier, summary, `Decisions:` lines, how it was verified, stage claimed.
 - Titles follow Conventional Commits; `!` marks breaking.
-- Squash merge unless policy sets another method. A squash commit's message is the PR's commit messages, so `Session:` trailers reach `main`; no DCO ([ADR-0021](../adr/0021-provenance-without-dco.md)).
+- Squash merge unless policy sets another method. A squash commit's message is the PR's commit messages, so `Session:` lines reach `main`; no DCO ([ADR-0021](../adr/0021-provenance-without-dco.md)).
 - A PR has one tier. An implementation that needs a gated change waits for that change; the agent takes other work.
 - Merge on green with auto-merge, or through the merge queue where the plan offers one, so each merge is tested against the `main` it lands on.
 - An ungated PR open for more than 48 hours without progress is closed and its issue re-queued.

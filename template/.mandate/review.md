@@ -21,4 +21,4 @@ Verdict: approve | changes
 <reasons, one line each>
 ```
 
-`mandate-gate` counts an `approve` only for the head SHA named, and only if your session id is not in any commit's `Session:` trailer. If the head moves, review again.
+`mandate-gate` counts an `approve` only for the head SHA named, and only if your session id is not in any commit's `Session:` line. If the head moves, review again.

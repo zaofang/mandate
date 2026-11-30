@@ -115,7 +115,7 @@ What holds each rule. Enforced: GitHub refuses the violation. Partial: refused f
 | Delete issues, docs, or branches with open PRs | Docs change only by PR; App has no administration permission | Partial | Branch deletion is not refused |
 | Gate-passing secrets are read only by the default branch's workflows | App key in the `agent-pr` environment limited to the default branch; `agent-pr` runs on `workflow_run` | Enforced | Holds once the BDFL moves the key into the environment |
 | Gated changes merge only with BDFL approval | Code-owner review; `mandate-gate`; every workflow code-owned and required-check names unique, so no job can stand in for a required check | Enforced | Detectors cover only what they test for |
-| Review-tier changes get an independent review | `mandate-gate` | Partial | Reviewer and author share the App identity; independence rests on `Session:` trailers, which a session could omit |
+| Review-tier changes get an independent review | `mandate-gate` | Partial | Reviewer and author share the App identity; independence rests on `Session:` lines, which a session could omit |
 | An ADR's Decision is never edited | `mandate-check` | Enforced | |
 | One issue per PR; stay inside the issue | | Contract | |
 | Never weaken a test to reach green | Oracle ratchet; Review tier | Partial | Tests outside `oracles` paths |
