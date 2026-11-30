@@ -14,9 +14,6 @@ project() {
 name: stubs
 on: pull_request
 jobs:
-  mandate-gate:
-    runs-on: ubuntu-latest
-    steps: [{run: "true"}]
   ci:
     runs-on: ubuntu-latest
     steps: [{run: "true"}]
@@ -52,5 +49,15 @@ project; printf '@AGENTS.md\n' >"$dir/CLAUDE.md"; expect fail "CLAUDE.md imports
 project; echo extra >>"$dir/.mandate/agents.md"; expect fail "contract drift"
 project; rm "$dir/.github/workflows/stubs.yml"; expect fail "required check without job"
 project; sed -i 's/^on: pull_request$/on:\n  pull_request:\n    paths: [src\/**]/' "$dir/.github/workflows/stubs.yml"; expect fail "required check path-filtered"
+
+# A second job that could report a required check's name.
+job() { printf 'name: %s\non: %s\njobs:\n  %s:\n    name: "%s"\n    runs-on: ubuntu-latest\n    steps: [{run: "true"}]\n' "$1" "$2" "$1" "$3" >"$dir/.github/workflows/$1.yml"; }
+project; job extra pull_request mandate-gate; expect fail "duplicate required check"
+project; job extra push mandate-check; expect fail "duplicate required check on push"
+project; job extra pull_request ci; expect fail "duplicate ci"
+project; job extra pull_request "\${{ 'mandate-gate' }}"; expect fail "expression name could be a required check"
+project; job extra pull_request "mandate-\${{ matrix.x }}"; expect fail "partial expression name could be a required check"
+project; job extra pull_request "test (\${{ matrix.os }})"; expect pass "expression name that cannot be a required check"
+project; job extra pull_request "ci-\${{ matrix.os }}"; expect pass "literal part outside every required check"
 
 exit $((failures > 0))

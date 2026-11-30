@@ -23,8 +23,7 @@ Every project repository carries the files below. Front matter is YAML. Numbers 
 | `.mandate/design-session.md` | Gate (G4) | claude.ai project instructions for design sessions |
 | `.mandate/templates/` | Gate (G4) | ADR, milestone and task issue templates; managed by `mandate sync` |
 | `.github/CODEOWNERS`, `.github/rulesets/` | Gate (G4) | Path gates and branch rules |
-| `.github/workflows/mandate-*.yml`, `agent-pr.yml`, `agent-push.yml`, `release.yml` | Gate (G4) | Enforcement and release workflows |
-| `.github/workflows/` (other) | Review | Project CI |
+| `.github/workflows/` | Gate (G4) | Every workflow: any job can report a required check |
 
 Profiles add paths ([profiles](profiles.md)). No status field is kept by hand except `VISION.md` status; everything else is derived from git and GitHub.
 

@@ -123,9 +123,6 @@ detectors() {
   awk -F'\t' '$1 == "A" && $2 ~ /^docs\/adr\/[0-9N]+-.*\.md$/ {print $2}' <<<"$changed" | while read -r f; do
     grep -q '^supersedes:' "$f" && echo "Review: superseding ADR $f"
   done
-  while read -r f; do
-    [[ $f == .github/workflows/* ]] && ! owned "$f" && echo "Review: workflow changed: $f"
-  done <<<"$files"
   lines=$(git diff --numstat "$BASE_REF"...HEAD | while read -r a d f; do
     [[ $a == - || $f =~ (^|/)(Cargo\.lock|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|go\.sum|uv\.lock)$ ]] && continue
     [[ $(git check-attr linguist-generated -- "$f" | awk '{print $NF}') == set ]] && continue
