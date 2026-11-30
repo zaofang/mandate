@@ -7,6 +7,7 @@ failures=0
 stub=$(mktemp -d)
 cat >"$stub/gh" <<'SH'
 #!/usr/bin/env bash
+printf '%s\n' "$*" >>"$GH_LOG"
 case "$*" in
   *issues/1/labels*) printf '%s\n' ${LABELS:-} ;;
   *issues/1/comments*) printf '%s\n' ${COMMENTS:-} ;;
@@ -17,7 +18,7 @@ esac
 exit 0
 SH
 chmod +x "$stub/gh"
-export PATH=$stub:$PATH GITHUB_REPOSITORY=o/r GITHUB_EVENT_NAME=pull_request PR=1 HEAD_SHA=abc BASE_REF=base
+export GH_LOG=$stub/log PATH=$stub:$PATH GITHUB_REPOSITORY=o/r GITHUB_EVENT_NAME=pull_request PR=1 HEAD_SHA=abc BASE_REF=base
 
 commit() { git -C "$dir" add -A && git -C "$dir" -c user.name=t -c user.email=t@t commit -qm "$1"; }
 
@@ -87,6 +88,12 @@ project; echo x >"$dir/tests/one.sh"; commit change; HEAD_SHA=$(git -C "$dir" re
 project; echo x >"$dir/tests/one.sh"; commit change; HEAD_SHA=$(git -C "$dir" rev-parse HEAD) COMMENTS=$(review 0123456789abcdef r1 approve) expect blocked "approve of another head"
 project; echo x >"$dir/tests/one.sh"; git -C "$dir" add -A; git -C "$dir" -c user.name=t -c user.email=t@t commit -qm $'change\n\nSession: s1'
 HEAD_SHA=$(git -C "$dir" rev-parse HEAD) COMMENTS=$(review "$(git -C "$dir" rev-parse HEAD)" s1 approve) expect blocked "author session cannot review"
+
+requested() { grep -c 'pulls/1/requested_reviewers' "$GH_LOG"; }
+: >"$GH_LOG"; project; echo x >"$dir/tests/one.sh"; commit change; expect blocked "Review without a verdict"
+if [[ $(requested) == 1 ]]; then echo "ok   Review requests the BDFL's review"; else echo "FAIL Review requests the BDFL's review"; failures=$((failures + 1)); fi
+: >"$GH_LOG"; project; echo x >"$dir/tests/one.sh"; commit change; REVIEW=APPROVED expect open "Review approved by the BDFL"
+if [[ $(requested) == 0 ]]; then echo "ok   approved Review requests nobody"; else echo "FAIL approved Review requests nobody"; failures=$((failures + 1)); fi
 
 rm -rf "$stub"
 exit $((failures > 0))

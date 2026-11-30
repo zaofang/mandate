@@ -202,6 +202,7 @@ case $tier in
     elif review_approved; then
       echo "approved by a reviewer session"
     else
+      gh api -X POST "repos/$repo/pulls/$PR/requested_reviewers" -f "reviewers[]=$bdfl" >/dev/null 2>&1 || true
       echo "waiting for an independent Mandate review, or $bdfl, approving $HEAD_SHA"
       exit 1
     fi ;;
