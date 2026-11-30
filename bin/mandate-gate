@@ -119,6 +119,10 @@ detectors() {
         echo "Review: oracle changed: $f"
       done
   done < <(list oracles)
+  while read -r path; do
+    [[ -n $path ]] || continue
+    awk -v p="${path%/}" 'index($0, p "/") == 1 || $0 == p {print "Review: instruction file changed: " $0}' <<<"$files"
+  done < <(list instructions)
   while read -r pair; do
     [[ -n $pair ]] || continue
     path=${pair%%:*} name=${pair#*:}

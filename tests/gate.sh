@@ -68,8 +68,17 @@ project; sed -i 's/sessions_per_day: 12/sessions_per_day: 50/' "$dir/.mandate/po
 project; echo x >>"$dir/.github/workflows/mandate-gate.yml"; commit change; expect Gate "enforcement workflow"
 project; echo x >>"$dir/.github/workflows/mandate-gate.yml"; commit change; expect blocked "Gate waits for approval"
 project; echo x >"$dir/README.md"; commit change; BODY=$'Closes #2\nTier: Gate' expect Gate "stated Gate"
+project; echo x >"$dir/.mandate/version"; commit change; expect Gate ".mandate/version"
+project; echo x >>"$dir/.github/CODEOWNERS"; commit change; HEAD_SHA=$(git -C "$dir" rev-parse HEAD) COMMENTS=$(review "$(git -C "$dir" rev-parse HEAD)" r1 approve) expect blocked "reviewer approve cannot pass Gate"
+project; echo x >>"$dir/.mandate/policy.yml"; echo x >>"$dir/.mandate/session.md"; commit change; HEAD_SHA=$(git -C "$dir" rev-parse HEAD) COMMENTS=$(review "$(git -C "$dir" rev-parse HEAD)" r1 approve) expect blocked "gated path beside an instruction file stays Gate"
 
 # Review
+project; echo x >>"$dir/.mandate/agents.md"; commit change; expect Review "agent contract"
+project; echo x >>"$dir/CLAUDE.md"; commit change; expect Review "CLAUDE.md"
+project; rm "$dir/.mandate/review.md"; commit change; expect Review "prompt deleted"
+project; echo x >>"$dir/.mandate/session.md"; commit change; expect blocked "instruction file waits for a reviewer"
+project; echo x >>"$dir/.mandate/session.md"; commit change; HEAD_SHA=$(git -C "$dir" rev-parse HEAD) COMMENTS=$(review "$(git -C "$dir" rev-parse HEAD)" r1 approve) expect open "reviewer approve passes an instruction file"
+project; echo x >"$dir/CLAUDE.md.bak"; commit change; expect Auto "path sharing an instruction prefix"
 project; echo 'check one, looser' >"$dir/tests/one.sh"; commit change; expect Review "oracle edited"
 project; rm "$dir/tests/one.sh"; commit change; expect Review "oracle deleted"
 project; echo 'check two' >>"$dir/tests/one.sh"; commit change; expect Auto "case appended to an oracle"

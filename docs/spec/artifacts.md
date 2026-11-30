@@ -9,19 +9,19 @@ Every project repository carries the files below. Front matter is YAML. Numbers 
 | `VISION.md` | Gate (G1) | Premise, goals, non-goals, success criteria, principles; profile and status |
 | `ROADMAP.md` | Auto | Future intent only |
 | `AGENTS.md` | Auto | Project-specific agent instructions: commands, conventions, infrastructure signatures |
-| `CLAUDE.md` | Gate (G4) | Imports only: `@.mandate/agents.md` then `@AGENTS.md` |
+| `CLAUDE.md` | Review | Imports only: `@.mandate/agents.md` then `@AGENTS.md` |
 | `README.md` | Auto | Public description |
 | `CHANGELOG.md` | Unreleased: Auto; released sections: Gate (G3) | Keep a Changelog format |
 | `docs/architecture.md` | Auto | Current structure; must agree with ADRs in force |
 | `docs/adr/NNNN-slug.md` | Auto; superseding: Review | One decision each |
 | `docs/milestones/NNN-slug.md` | Auto | Scope and review of one milestone |
 | `.mandate/policy.yml` | Gate (G4, G5) | Project settings that hold gates and budget |
-| `.mandate/agents.md` | Gate (G4) | Framework agent contract at the pinned version; managed by `mandate sync` |
-| `.mandate/session.md` | Gate (G4) | Prompt the runner starts sessions with |
-| `.mandate/review.md` | Gate (G4) | Prompt for Review-tier reviewer sessions |
+| `.mandate/agents.md` | Review | Framework agent contract at the pinned version; managed by `mandate sync` |
+| `.mandate/session.md` | Review | Prompt the runner starts sessions with |
+| `.mandate/review.md` | Review | Prompt for Review-tier reviewer sessions |
 | `.mandate/version` | Gate (G4) | Pinned framework version |
-| `.mandate/design-session.md` | Gate (G4) | claude.ai project instructions for design sessions |
-| `.mandate/templates/` | Gate (G4) | ADR, milestone and task issue templates; managed by `mandate sync` |
+| `.mandate/design-session.md` | Review | claude.ai project instructions for design sessions |
+| `.mandate/templates/` | Review | ADR, milestone and task issue templates; managed by `mandate sync` |
 | `.github/CODEOWNERS`, `.github/rulesets/` | Gate (G4) | Path gates and branch rules |
 | `.github/workflows/` | Gate (G4) | Every workflow: any job can report a required check |
 
@@ -64,6 +64,9 @@ licences:
   allow: [MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, Unicode-3.0, CC-BY-4.0]
 oracles:                      # editing or deleting existing content here is Review tier
   - tests/
+instructions:                 # files that instruct agents; any change is Review tier
+  - CLAUDE.md
+  - .mandate/
 tolerances:                   # constants whose loosening is Review tier, as path:name
   - crates/x/src/lib.rs:TOL
 contracts:                    # G2 once released; additive changes are Auto
