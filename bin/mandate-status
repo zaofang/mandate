@@ -18,8 +18,32 @@ sessions() { # sessions <repo> <since>: distinct sessions with a claim comment s
     sort -u | grep -c . || true
 }
 
+# Agent-branch pushes, newest first, as "<actor> <created_at>": every push runs at least one workflow on push.
+pushes() {
+  gh api "repos/$1/actions/runs?event=push&per_page=100" \
+    --jq '.workflow_runs[] | select(.head_branch | test("^(agent|claude)/")) | "\(.actor.login) \(.created_at)"'
+}
+
+# The newest open PR that has had time to be checked and still merges: "ci-down #N <sha>" when no required check ran on its head.
+ci_down() {
+  local r=$1 contexts n sha cutoff
+  contexts=$(gh api "repos/$r/rules/branches/$(gh api "repos/$r" --jq .default_branch)" \
+    --jq '[.[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context]')
+  [[ -n $contexts && $contexts != '[]' ]] || return 0
+  cutoff=$(jq -rn 'now - 600 | todate')
+  while read -r n sha; do
+    [[ -n $n ]] || continue
+    [[ $(gh api "repos/$r/pulls/$n" --jq .mergeable_state) == dirty ]] && continue
+    [[ $(gh api "repos/$r/commits/$sha/check-runs?per_page=100" |
+      jq --argjson c "$contexts" '[.check_runs[] | select(.name as $n | $c | index($n))] | length') == 0 ]] &&
+      echo "ci-down #$n ${sha:0:7}: no required check ran"
+    return 0
+  done < <(gh api "repos/$r/pulls?state=open&sort=updated&direction=desc&per_page=100" \
+    --jq ".[] | select(.updated_at < \"$cutoff\") | \"\(.number) \(.head.sha)\"")
+}
+
 report() {
-  local r=$1 status policy bdfl budget concurrency used live why reasons=()
+  local r=$1 status policy bdfl budget concurrency used live why last since who reasons=()
   status=$(raw "$r" VISION.md | sed -n '2,/^---$/s/^status: *//p')
   policy=$(raw "$r" .mandate/policy.yml | yq -o=json '.')
   bdfl=$(jq -r '.bdfl' <<<"$policy")
@@ -34,11 +58,22 @@ report() {
 
   echo "repo $r"
   echo "status $status"
+  ci_down "$r"
+  last=$(pushes "$r" | sed -n 1p)
+  since=${last#* }
+  if [[ $status == active ]] && ((live == 0)) && [[ $since < $(jq -rn 'now - 7200 | todate') ]] &&
+    [[ -n $(GITHUB_REPOSITORY=$r MANDATE_SESSION='' "$here/mandate-next" 2>/dev/null | sed -n 1p) ]]; then
+    echo "stalled: work waits, last agent push ${since:-never}"
+  fi
+  if [[ -n $last ]]; then
+    who=${last%% *}
+    if [[ $who == *'[bot]' ]]; then echo "identity app"; elif [[ $who == "$bdfl" ]]; then echo "identity bdfl"; else echo "identity $who"; fi
+  fi
   if ((${#reasons[@]})); then printf -v why '%s, ' "${reasons[@]}"; echo "work no: ${why%, }"; else echo "work yes"; fi
   echo "budget $((used < budget ? budget - used : 0))/$budget sessions left today"
   echo "live $live/$concurrency sessions"
   gh api "repos/$r/milestones?state=open" --jq '.[] | "milestone \(.title): \(.closed_issues)/\(.open_issues + .closed_issues) issues closed"'
-  for q in "review-requested:$bdfl" "assignee:$bdfl"; do
+  for q in "is:pr review-requested:$bdfl" "is:issue assignee:$bdfl" "is:pr assignee:$bdfl"; do
     gh api -X GET search/issues -f q="repo:$r is:open $q" --jq '.items[] | "ask #\(.number) \(.title)"'
   done | sort -u -t' ' -k2,2
   for l in blocked needs-env; do
