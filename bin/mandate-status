@@ -12,14 +12,21 @@ pages() { # pages <path?query> <jq>: every page of a list endpoint
   done
 }
 
+sessions() { # sessions <repo> <since>: distinct sessions with a claim comment since then
+  pages "repos/$1/issues/comments?since=$2" \
+    '.[] | select(.body | startswith("Mandate claim")) | select(.created_at >= "'"$2"'") | .body | capture("Session: (?<s>\\S+)").s' |
+    sort -u | grep -c . || true
+}
+
 report() {
-  local r=$1 status policy bdfl budget used why reasons=()
+  local r=$1 status policy bdfl budget concurrency used live why reasons=()
   status=$(raw "$r" VISION.md | sed -n '2,/^---$/s/^status: *//p')
   policy=$(raw "$r" .mandate/policy.yml | yq -o=json '.')
   bdfl=$(jq -r '.bdfl' <<<"$policy")
   budget=$(jq -r '.budget.sessions_per_day' <<<"$policy")
-  used=$(pages "repos/$r/issues/comments?since=$(date -u +%Y-%m-%dT00:00:00Z)" \
-    '.[].body | select(startswith("Mandate claim")) | capture("Session: (?<s>\\S+)").s' | sort -u | grep -c . || true)
+  concurrency=$(jq -r '.budget.concurrency' <<<"$policy")
+  used=$(sessions "$r" "$(date -u +%Y-%m-%dT00:00:00Z)")
+  live=$(sessions "$r" "$(jq -rn 'now - 7200 | todate')")
 
   [[ $status == active || $status == maintenance ]] || reasons+=("$status")
   [[ $(gh api "repos/$r/issues?labels=control,paused&state=open" --jq length) == 0 ]] || reasons+=(paused)
@@ -29,6 +36,7 @@ report() {
   echo "status $status"
   if ((${#reasons[@]})); then printf -v why '%s, ' "${reasons[@]}"; echo "work no: ${why%, }"; else echo "work yes"; fi
   echo "budget $((used < budget ? budget - used : 0))/$budget sessions left today"
+  echo "live $live/$concurrency sessions"
   gh api "repos/$r/milestones?state=open" --jq '.[] | "milestone \(.title): \(.closed_issues)/\(.open_issues + .closed_issues) issues closed"'
   for q in "review-requested:$bdfl" "assignee:$bdfl"; do
     gh api -X GET search/issues -f q="repo:$r is:open $q" --jq '.items[] | "ask #\(.number) \(.title)"'
