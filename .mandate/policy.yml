@@ -10,6 +10,12 @@ licences:
   allow: [MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, Unicode-3.0, CC-BY-4.0]
 oracles:
   - tests/
+instructions:
+  - CLAUDE.md
+  - .mandate/
+  - template/CLAUDE.md
+  - template/.mandate/
+  - docs/spec/
 tolerances: []
 contracts: []
 frozen_names: []

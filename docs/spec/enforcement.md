@@ -30,8 +30,8 @@ A `push` runs the pushed branch's copy of a workflow, so no workflow triggered b
 
 ```
 /VISION.md                         @<bdfl>
-/CLAUDE.md                         @<bdfl>
-/.mandate/                         @<bdfl>
+/.mandate/policy.yml               @<bdfl>
+/.mandate/version                  @<bdfl>
 /.github/CODEOWNERS                @<bdfl>
 /.github/rulesets/                 @<bdfl>
 /.github/workflows/                @<bdfl>
@@ -59,12 +59,13 @@ Tag ruleset: `v*` tags only by the owner's App, through `release.yml`.
 | G1, G4: a path owned in `CODEOWNERS`; `gate` label; `Tier: Gate` in the PR body | Gate |
 | G5: new Cargo dependency whose licence expression has no branch inside `licences.allow` | Gate |
 | Existing content under an `oracles` path changed or deleted; a line naming a listed tolerance changed | Review |
+| A path under `instructions` changed, added or deleted | Review |
 | An ADR with `supersedes:` | Review |
 | More than 400 changed lines, lockfiles and generated files excluded | Review |
 
 `CODEOWNERS` and `policy.yml` are read from the base branch, so a PR is judged by the rules it would change. Gate passes when the `bdfl` account has approved the head commit. Review passes when a `Mandate review` comment with `approve` names the head SHA and its session wrote none of the PR's commits ([workflow](workflow.md#review-tier)), or when the BDFL has approved the head commit. The gate labels a Review-tier PR `review`, and removes the label at any other tier, so the runner can start a reviewer session for it. The stated tier (`Tier:` line in the PR body) may be higher than detected, never lower. `mandate-gate --explain` prints the tier and each reason.
 
-In the Mandate repository, `CODEOWNERS` also gates what holds every project's gates: `bin/mandate-check`, `bin/mandate-gate`, `bin/mandate-command`, `bin/mandate-main`, `template/CLAUDE.md`, `template/.mandate/`, `template/.github/`, and the spec files `overview.md`, `agents.md` and `enforcement.md`.
+In the Mandate repository, `CODEOWNERS` also gates what holds every project's gates: `bin/mandate-check`, `bin/mandate-gate`, `bin/mandate-command`, `bin/mandate-main`, `template/.github/`, `template/.mandate/policy.yml` and `template/.mandate/version`. Its `instructions` add `template/CLAUDE.md`, `template/.mandate/` and `docs/spec/`. A reviewer session's approve never passes Gate.
 
 ## Ratchets
 
@@ -109,7 +110,7 @@ What holds each rule. Enforced: GitHub refuses the violation. Partial: refused f
 | Act as the BDFL | `agent-pr` opens PRs as the App; the runner uses App tokens only; commands checked against `bdfl` login | Partial | A degraded runner acting through the BDFL's account can approve or post commands |
 | Push to the default branch, force-push a branch with an open PR, or rewrite published history | Default-branch ruleset | Partial | Force-pushing an agent branch with an open PR is not refused |
 | Create tags or releases except through the release procedure | Tag ruleset; bypass key in a `main`-only environment | Partial | A GitHub release on an existing tag is not refused |
-| Weaken enforcement | CODEOWNERS on G4 paths, every workflow among them; ratchets in `mandate-check` | Partial | Ratchets other than required-check jobs are not built |
+| Weaken enforcement | CODEOWNERS on G4 paths, every workflow among them; `instructions` at Review; ratchets in `mandate-check` | Partial | Ratchets other than required-check jobs are not built; instruction text passes on an agent review |
 | Spend money, create accounts, accept terms, or send anything beyond the repository | App has no access to payment or account systems; G5 detectors | Partial | A session with network access can reach outside services; licence detection covers Cargo only |
 | Change another repository except by opening issues there | App installed only on Mandate repositories | Partial | Degraded runners reach every repository the BDFL can |
 | Delete issues, docs, or branches with open PRs | Docs change only by PR; App has no administration permission | Partial | Branch deletion is not refused |

@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- G4 gates only what decides who can merge what: `.mandate/policy.yml`, `.mandate/version`, CODEOWNERS, rulesets, workflows and, in Mandate, the gate code. Files listed under the new policy key `instructions` (`CLAUDE.md`, `.mandate/` prompts and contract; in Mandate also `template/` prompts and `docs/spec/`) are Review: an independent reviewer session approves them, and its approve never passes Gate.
 - A commit's sessions are its `Session:` lines anywhere in the message, not only git trailers: a squash on `main` puts GitHub's `Co-authored-by:` in its own paragraph. `mandate-gate` reads them that way.
 - `mandate-gate` keeps a PR Auto when it only adds lines to a file under `oracles`; removing or changing a line, or deleting or moving the file, stays Review.
 - `mandate-check` fails when a ruleset allows merge methods other than the policy's `merge_method`. Squash commits carry the PR's commit messages, so `Session:` lines reach `main`; Mandate does not use DCO.
