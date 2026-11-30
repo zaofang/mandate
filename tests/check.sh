@@ -35,6 +35,9 @@ expect() { # expect pass|fail name [base]
 }
 
 project; expect pass "template passes"
+project; rm "$dir/.mandate/policy.yml"; expect fail "missing policy.yml"
+project; sed -i 's/concurrency: 2/concurrency: 0/' "$dir/.mandate/policy.yml"; expect fail "policy budget not positive"
+project; sed -i 's/^bdfl: BDFL$/bdfl: ""/' "$dir/.mandate/policy.yml"; expect fail "policy without bdfl"
 project; rm "$dir/ROADMAP.md"; expect fail "missing required file"
 project; sed -i 's/^status: inception$/status: sleeping/' "$dir/VISION.md"; expect fail "invalid VISION status"
 project; sed -i 's/^profile: tooling$/profile: web/' "$dir/VISION.md"; expect fail "invalid profile"

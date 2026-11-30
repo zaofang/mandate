@@ -11,7 +11,7 @@ Output is plain text, one line per item, no banners or colour; success prints on
 | `mandate status [repo...]` | State, whether agents may work, budget left, ci-down, stalled, runner identity, active milestone progress, open asks, blocked and `needs-env` issues |
 | `mandate next [--claim]` | Next workable issue: number, title, body; `--claim` labels it `wip` and comments the session id |
 | `mandate tick` | One runner pass over every project ([workflow](workflow.md#runner)); prints the sessions it would start, `--start` starts them |
-| `mandate tier [pr]` | The tier `mandate-gate` computes for a PR and why |
+| `mandate tier [pr]` | The tier `mandate-gate` computes for a PR and why (`mandate-gate --explain`) |
 | `mandate new <adr\|milestone> <title>` | Document from its template, numbered `NNNN` or `NNN`, on a new branch |
 | `mandate number` | Replace `NNNN`/`NNN` placeholders with the next free numbers; run as the final commit after merging main |
 | `mandate block <issue> <reason> [--env]` | Label `blocked` (or `needs-env`), comment, release the claim |
@@ -24,9 +24,9 @@ Output is plain text, one line per item, no banners or colour; success prints on
 
 ## `mandate next`
 
-Picks from the active milestone and from `reverse`, `handoff` and `bug` issues, skipping issues labeled `wip`, `blocked`, `needs-env` or `gate`, and issues whose `Depends on #N` targets are open. Order:
+Picks from the active milestone and from `reverse`, `next`, `handoff` and `bug` issues, skipping issues labeled `wip`, `blocked`, `needs-env` or `gate`, and issues whose `Depends on #N` targets are open. Order:
 
-1. `reverse` issues;
+1. `reverse` issues, then `next` issues;
 2. the session's own open PR with failing checks or requested changes, then its asks that are no longer mergeable;
 3. `handoff` issues;
 4. `bug` issues on `main`;

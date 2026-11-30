@@ -6,12 +6,13 @@ Normative for every agent session in a Mandate project. `AGENTS.md` adds project
 
 1. Run `mandate status`. Continue only if it says agents may work.
 2. Read `VISION.md`, `.mandate/policy.yml` and the active milestone.
-3. Take work with `mandate next --claim`. It returns, in order: `reverse` issues, your own PRs with failing checks or requested changes, `handoff` issues, then milestone issues. Nothing returned and the milestone is done: close out and plan the next ([workflow](workflow.md#milestone-loop)). Nothing returned otherwise: end the session.
+3. Take work with `mandate next --claim`. It returns, in order: `reverse` and `next` issues, your own PRs with failing checks or requested changes, `handoff` issues, then milestone issues. Nothing returned and the milestone is done: close out and plan the next ([workflow](workflow.md#milestone-loop)). Nothing returned otherwise: end the session.
 4. Read the ADRs and files the issue references, and nothing else you do not need.
 
 ## Work
 
 - One issue, one branch, one PR. Push the branch; `agent-pr` opens the PR. Stay inside the issue.
+- End every commit message with a `Session: <session id>` trailer. A reviewer session cannot review a PR its id appears in.
 - Decide every ungated matter yourself. Never ask the BDFL a question that is not a gate. Record choices under `Decisions:` in the PR body, or as an ADR when they constrain future work.
 - State the PR's tier in its body. Unsure: the higher tier.
 - Done means: Acceptance boxes ticked with their `Verify:` passing, tests cover the change, CI green, `docs/architecture.md` updated if structure changed, an Unreleased changelog entry for user-visible changes.
@@ -49,7 +50,7 @@ Block only when no agent can proceed ([workflow](workflow.md#blocked)): label, o
 
 ## Reviewer sessions
 
-A session started with `.mandate/review.md` reviews one PR it did not author. It checks the stated tier, that oracle changes are justified, that decisions are recorded, and that `Verify:` lines pass. It posts one `Mandate review` comment with the head SHA and `approve` or `changes`. It changes no code.
+A session started with `.mandate/review.md` reviews one PR it did not author. It checks the stated tier, that oracle changes are justified, that decisions are recorded, and that `Verify:` lines pass. It posts one `Mandate review` comment in the form in [workflow](workflow.md#review-tier), with the head SHA, its session id and `approve` or `changes`. It changes no code.
 
 ## Close-out and process
 

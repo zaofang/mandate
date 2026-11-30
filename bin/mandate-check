@@ -11,7 +11,8 @@ fail() { echo "mandate-check: $*" >&2; status=1; }
 # Prints the YAML front matter of $1 as JSON, or fails.
 front() { awk 'NR==1 && $0!="---"{exit 1} NR>1 && $0=="---"{exit} NR>1' "$1" | yq -o=json '.'; }
 
-for f in VISION.md ROADMAP.md AGENTS.md CLAUDE.md README.md CHANGELOG.md docs/architecture.md .mandate/agents.md .mandate/version; do
+for f in VISION.md ROADMAP.md AGENTS.md CLAUDE.md README.md CHANGELOG.md docs/architecture.md .mandate/agents.md .mandate/version \
+  .mandate/policy.yml .mandate/review.md .mandate/session.md; do
   [[ -f $f ]] || fail "missing $f"
 done
 
@@ -23,6 +24,19 @@ if vision=$(front VISION.md 2>/dev/null); then
 else
   fail "VISION.md: front matter does not parse"
   profile=
+fi
+
+if [[ -f .mandate/policy.yml ]]; then
+  if policy=$(yq -o=json '.' .mandate/policy.yml 2>/dev/null) && jq -e 'type == "object"' <<<"$policy" >/dev/null; then
+    jq -e '.bdfl | type == "string" and length > 0' <<<"$policy" >/dev/null || fail ".mandate/policy.yml: bdfl missing"
+    jq -e '.budget | type == "object" and ([.sessions_per_day, .concurrency, .turns_per_session] | all(type == "number" and . > 0))' <<<"$policy" >/dev/null ||
+      fail ".mandate/policy.yml: budget needs positive sessions_per_day, concurrency and turns_per_session"
+    jq -e '(.merge_method // "squash") | IN("squash", "merge")' <<<"$policy" >/dev/null || fail ".mandate/policy.yml: merge_method must be squash or merge"
+    jq -e '[.oracles, .tolerances, .frozen_names, .contracts, (.licences.allow)] | all(. == null or type == "array")' <<<"$policy" >/dev/null ||
+      fail ".mandate/policy.yml: oracles, tolerances, frozen_names, contracts and licences.allow must be lists"
+  else
+    fail ".mandate/policy.yml: does not parse"
+  fi
 fi
 
 # Documents numbered from 1 with no gaps; id matches file name; status valid.

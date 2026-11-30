@@ -1,0 +1,65 @@
+#!/usr/bin/env bash
+# mandate-command: act on a BDFL command comment. Run by the mandate-command workflow.
+# Env: GH_TOKEN, GITHUB_REPOSITORY, ISSUE (number), AUTHOR (comment author login), COMMENT_BODY.
+# Comments from anyone but the bdfl in .mandate/policy.yml are ignored.
+set -euo pipefail
+
+repo=$GITHUB_REPOSITORY
+bdfl=$(yq '.bdfl' .mandate/policy.yml)
+[[ -n $bdfl && $bdfl != null && $AUTHOR == "$bdfl" ]] || { echo "ignored: $AUTHOR is not the BDFL"; exit 0; }
+
+body=$(tr -d '\r' <<<"$COMMENT_BODY")
+line=$(head -n1 <<<"$body")
+cmd=${line%% *}
+arg=${line#"$cmd"}
+arg=${arg# }
+rest=$(tail -n +2 <<<"$body")
+
+item=$(gh api "repos/$repo/issues/$ISSUE")
+is_pr=$(jq -r 'has("pull_request")' <<<"$item")
+state=$(jq -r '.state' <<<"$item")
+labels=$(jq -r '.labels[].name' <<<"$item")
+title=$(jq -r '.title' <<<"$item")
+
+reply() { gh api "repos/$repo/issues/$ISSUE/comments" -f body="$1" >/dev/null; echo "$1"; }
+ensure_label() { gh api "repos/$repo/labels" -f name="$1" >/dev/null 2>&1 || true; }
+open_issue() { # label title body; prints the new issue's number
+  ensure_label "$1"
+  gh api "repos/$repo/issues" -f title="$2" -f body="$3" -f "labels[]=$1" --jq '.number'
+}
+on_control() { grep -qx control <<<"$labels" || { reply "\`$cmd\` works only on the control issue."; exit 0; }; }
+
+case $cmd in
+  /reverse)
+    merged=false
+    if [[ $is_pr == true ]]; then merged=$(gh api "repos/$repo/pulls/$ISSUE" --jq '.merged'); fi
+    [[ $merged == true ]] || { reply "\`/reverse\` works only on a merged PR."; exit 0; }
+    n=$(open_issue reverse "Reverse #$ISSUE: $title" "$(printf 'Revert or supersede #%s.\n\nReason: %s\n%s' "$ISSUE" "${arg:-none given}" "$rest")")
+    reply "Opened #$n to reverse this PR." ;;
+  /pick)
+    [[ $is_pr == true && $state == open && $arg =~ ^[0-9]+$ ]] || { reply "\`/pick N\` works only on an open PR, with an option number."; exit 0; }
+    reply "Option $arg picked. The agent revises this PR to it; approval follows on the revised PR." ;;
+  /pause)
+    on_control
+    ensure_label paused
+    gh api "repos/$repo/issues/$ISSUE/labels" -f "labels[]=paused" >/dev/null
+    reply "Paused. Agents start no new sessions until \`/resume\`." ;;
+  /resume)
+    on_control
+    gh api -X DELETE "repos/$repo/issues/$ISSUE/labels/paused" >/dev/null 2>&1 || true
+    reply "Resumed." ;;
+  /drop)
+    [[ $state == open ]] || { reply "\`/drop\` works only on an open issue or PR."; exit 0; }
+    if [[ $is_pr == true ]]; then
+      gh api -X PATCH "repos/$repo/pulls/$ISSUE" -f state=closed >/dev/null
+    else
+      gh api -X PATCH "repos/$repo/issues/$ISSUE" -f state=closed -f state_reason=not_planned >/dev/null
+    fi
+    reply "Dropped. Agents do not reopen it." ;;
+  /next)
+    on_control
+    [[ -n $arg ]] || { reply "\`/next\` needs text: \`/next <title>\`, details on the following lines."; exit 0; }
+    n=$(open_issue next "$arg" "$(printf '%s\n\nRequested with /next on #%s.' "$rest" "$ISSUE")")
+    reply "Opened #$n, first in the queue." ;;
+  *) echo "not a command: $cmd" ;;
+esac

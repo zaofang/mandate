@@ -1,16 +1,48 @@
 #!/usr/bin/env bash
-# mandate-gate: semantic gate for one PR, run by the mandate-gate workflow.
+# mandate-gate: compute a PR's tier and fail until it is satisfied. Run by the mandate-gate workflow.
 # Env: GH_TOKEN, GITHUB_REPOSITORY, GITHUB_EVENT_NAME, PR, HEAD_SHA, BASE_REF (e.g. origin/main).
-# Passes unless a detector fires and the BDFL has not approved HEAD_SHA.
+# On issue_comment (a `Mandate review` comment) it only re-runs the PR's failed pull_request runs.
+# --explain prints the tier and its reasons and exits 0.
+# Gates and policy are read from BASE_REF, so a PR cannot loosen the rules it is judged by.
 set -euo pipefail
 
 repo=$GITHUB_REPOSITORY
-bdfl=$(grep -om1 '@[A-Za-z0-9-]*' .github/CODEOWNERS | tr -d @)
+explain=${1:-}
+
+base_file() { git show "$BASE_REF:$1" 2>/dev/null || true; }
+policy=$(base_file .mandate/policy.yml | yq -o=json '.' 2>/dev/null) || policy=
+[[ -n $policy ]] || policy='{}'
+codeowners=$(base_file .github/CODEOWNERS)
+bdfl=$(jq -r '.bdfl // empty' <<<"$policy")
+[[ -n $bdfl ]] || bdfl=$(grep -om1 '@[A-Za-z0-9-]*' <<<"$codeowners" | tr -d @)
+list() { jq -r --arg k "$1" '.[$k] // [] | .[] | if type == "object" then .path else . end' <<<"$policy"; }
+
+changed=$(git diff --name-status "$BASE_REF"...HEAD)
+files=$(cut -f2- <<<"$changed" | tr '\t' '\n' | sort -u)
+
+# A path matches a CODEOWNERS pattern: dir/ is a prefix, a pattern without / matches the basename, else a glob.
+owned() {
+  local f=$1 pat
+  while read -r pat _; do
+    [[ -z $pat || $pat == \#* ]] && continue
+    pat=${pat#/}
+    if [[ $pat == */ ]]; then
+      [[ $f == "$pat"* ]] && return 0
+    elif [[ $pat != */* ]]; then
+      # shellcheck disable=SC2053
+      [[ ${f##*/} == $pat ]] && return 0
+    else
+      # shellcheck disable=SC2053
+      [[ $f == $pat ]] && return 0
+    fi
+  done <<<"$codeowners"
+  return 1
+}
 
 # Exit 0 if the PR changes a released section of CHANGELOG.md: any line at or below the first version heading.
 released_changelog_changed() {
   local old new
-  old=$(git show "$BASE_REF:CHANGELOG.md" 2>/dev/null | grep -nm1 '^## \[\?[0-9]' | cut -d: -f1) || old=
+  old=$(base_file CHANGELOG.md | grep -nm1 '^## \[\?[0-9]' | cut -d: -f1) || old=
   new=$(grep -nm1 '^## \[\?[0-9]' CHANGELOG.md 2>/dev/null | cut -d: -f1) || new=
   git diff -U0 "$BASE_REF"...HEAD -- CHANGELOG.md | awk -v old="${old:-0}" -v new="${new:-0}" '
     /^@@/ {
@@ -21,39 +53,154 @@ released_changelog_changed() {
     END { exit !hit }'
 }
 
+# Removed or added diff lines of one file, without the +/- marker.
+diff_lines() { git diff -U0 "$BASE_REF"...HEAD -- "$2" | grep "^$1[^$1]" | cut -c2- || true; }
+
+# Licence expression allowed: some OR-branch has every identifier in the allow list.
+licence_ok() {
+  local branch id ok
+  while read -r branch; do
+    ok=1
+    for id in $(tr '()' '  ' <<<"$branch" | sed 's/ AND / /g; s/ WITH [^ ]*//g'); do
+      jq -e --arg id "$id" '(.licences.allow // []) | index($id)' <<<"$policy" >/dev/null || ok=0
+    done
+    ((ok)) && return 0
+  done < <(sed 's#/# OR #g; s/ OR /\n/g' <<<"$1")
+  return 1
+}
+
+# New Cargo.lock packages and their licences, one "name<TAB>licence" per line.
+new_crate_licences() {
+  local names meta
+  if [[ ! -f Cargo.lock ]] || ! command -v cargo >/dev/null; then return 0; fi
+  names=$(comm -13 <(base_file Cargo.lock | sed -n 's/^name = "\(.*\)"$/\1/p' | sort -u) \
+    <(sed -n 's/^name = "\(.*\)"$/\1/p' Cargo.lock | sort -u))
+  [[ -n $names ]] || return 0
+  meta=$(cargo metadata --format-version 1 --locked 2>/dev/null) || return 0
+  jq -r --arg names "$names" '($names | split("\n")) as $n
+    | [.packages[] | select(.name as $p | $n | index($p))] | unique_by(.name)[]
+    | "\(.name)\t\(.license // "none")"' <<<"$meta"
+}
+
 detectors() {
-  local labels profile
-  labels=$(gh pr view "$PR" -R "$repo" --json labels --jq '.labels[].name')
-  grep -qx release <<<"$labels" && echo "release label"
-  grep -qx gate <<<"$labels" && echo "gate label"
-  released_changelog_changed && echo "released CHANGELOG section changed"
-  profile=$(awk -F': *' '/^profile:/{print $2; exit}' VISION.md)
-  if [[ $profile == tooling && -f Cargo.toml ]]; then
-    cargo semver-checks --baseline-rev "$BASE_REF" >/dev/null 2>&1 || echo "breaking public API (cargo semver-checks)"
+  local labels body f tag name pair path lines
+  labels=$(gh api "repos/$repo/issues/$PR/labels" --jq '.[].name' 2>/dev/null || true)
+  body=$(gh api "repos/$repo/pulls/$PR" --jq '.body // ""' 2>/dev/null || true)
+
+  # Gate
+  grep -qx release <<<"$labels" && echo "Gate: release label"
+  grep -qx gate <<<"$labels" && echo "Gate: gate label"
+  grep -qiE '^Tier: *Gate' <<<"$body" && echo "Gate: stated in the PR body"
+  while read -r f; do
+    [[ -n $f ]] && owned "$f" && echo "Gate: gated path $f"
+  done <<<"$files"
+  released_changelog_changed && echo "Gate: released CHANGELOG section changed"
+  for f in Cargo.toml package.json; do
+    diff_lines - "$f" | grep -qE '^\s*"?version"?\s*[=:]' && echo "Gate: version field changed in $f"
+  done
+  while read -r name; do
+    [[ -n $name ]] && git diff -U0 "$BASE_REF"...HEAD | grep '^-[^-]' | grep -qw -- "$name" && echo "Gate: frozen name $name changed"
+  done < <(list frozen_names)
+  if list contracts | grep -q . && [[ -f Cargo.toml ]] && tag=$(git describe --tags --abbrev=0 --match 'v*' "$BASE_REF" 2>/dev/null); then
+    cargo semver-checks --baseline-rev "$tag" >/dev/null 2>&1 || echo "Gate: breaking change against $tag (cargo semver-checks)"
   fi
+  while IFS=$'\t' read -r name pair; do
+    [[ -n $name ]] && ! licence_ok "$pair" && echo "Gate: new dependency $name has licence $pair, not in licences.allow"
+  done < <(new_crate_licences)
+
+  # Review
+  while read -r path; do
+    [[ -n $path ]] || continue
+    awk -F'\t' -v p="${path%/}" '$1 ~ /^[MDR]/ && (index($2, p "/") == 1 || $2 == p) {print $2}' <<<"$changed" |
+      while read -r f; do echo "Review: oracle changed: $f"; done
+  done < <(list oracles)
+  while read -r pair; do
+    [[ -n $pair ]] || continue
+    path=${pair%%:*} name=${pair#*:}
+    lines=$(diff_lines - "$path"; diff_lines + "$path")
+    grep -qw -- "$name" <<<"$lines" && echo "Review: tolerance $name changed in $path"
+  done < <(list tolerances)
+  awk -F'\t' '$1 == "A" && $2 ~ /^docs\/adr\/[0-9N]+-.*\.md$/ {print $2}' <<<"$changed" | while read -r f; do
+    grep -q '^supersedes:' "$f" && echo "Review: superseding ADR $f"
+  done
+  while read -r f; do
+    [[ $f == .github/workflows/* ]] && ! owned "$f" && echo "Review: workflow changed: $f"
+  done <<<"$files"
+  lines=$(git diff --numstat "$BASE_REF"...HEAD | while read -r a d f; do
+    [[ $a == - || $f =~ (^|/)(Cargo\.lock|package-lock\.json|pnpm-lock\.yaml|yarn\.lock|go\.sum|uv\.lock)$ ]] && continue
+    [[ $(git check-attr linguist-generated -- "$f" | awk '{print $NF}') == set ]] && continue
+    echo $((a + d))
+  done | awk '{n += $1} END {print n + 0}')
+  ((${lines:-0} > 400)) && echo "Review: $lines changed lines"
+  grep -qiE '^Tier: *Review' <<<"$body" && echo "Review: stated in the PR body"
   return 0
 }
 
-fired=$(detectors)
-if [[ -z $fired ]]; then
-  echo "no gate"
-  exit 0
-fi
-echo "gated: $fired" | paste -sd ';'
+# A `Mandate review` comment by the PR author's account or the BDFL that approves HEAD_SHA,
+# from a session that wrote none of the PR's commits.
+review_approved() {
+  local author sessions
+  author=$(gh api "repos/$repo/pulls/$PR" --jq '.user.login')
+  sessions=$(git log --format='%(trailers:key=Session,valueonly)' "$BASE_REF"..HEAD | sed '/^$/d' | sort -u)
+  gh api "repos/$repo/issues/$PR/comments" --paginate \
+    --jq ".[] | select(.user.login == \"$author\" or .user.login == \"$bdfl\") | .body | gsub(\"\r\"; \"\") | @base64" |
+    while read -r c; do
+      c=$(base64 -d <<<"$c")
+      [[ $(head -n1 <<<"$c") == "Mandate review"* ]] || continue
+      local head verdict session
+      head=$(sed -n 's/^Head: *\([0-9a-f]*\).*/\1/p' <<<"$c" | head -n1)
+      verdict=$(sed -n 's/^Verdict: *\([a-z]*\).*/\1/p' <<<"$c" | head -n1)
+      session=$(sed -n 's/^Session: *\(.*\)$/\1/p' <<<"$c" | head -n1)
+      [[ ${#head} -ge 7 && $HEAD_SHA == "$head"* && $verdict == approve && -n $session ]] || continue
+      grep -qxF -- "$session" <<<"$sessions" && continue
+      echo ok
+    done | grep -q ok
+}
 
-gh pr edit "$PR" -R "$repo" --add-label gate >/dev/null
-gh api -X POST "repos/$repo/pulls/$PR/requested_reviewers" -f "reviewers[]=$bdfl" >/dev/null 2>&1 || true
-
-state=$(gh api "repos/$repo/pulls/$PR/reviews" --paginate \
-  --jq "[.[] | select(.user.login == \"$bdfl\" and .commit_id == \"$HEAD_SHA\" and .state != \"COMMENTED\")] | last | .state // \"\"")
-if [[ $state != APPROVED ]]; then
-  echo "waiting for $bdfl to approve $HEAD_SHA"
-  exit 1
-fi
-
-# Each run is its own check suite, so an earlier failure on this commit stays red until re-run.
-if [[ $GITHUB_EVENT_NAME == pull_request_review ]]; then
+rerun_failed() {
   gh run list -R "$repo" --workflow mandate-gate --commit "$HEAD_SHA" --event pull_request --status failure \
     --json databaseId --jq '.[].databaseId' | while read -r id; do gh run rerun "$id" -R "$repo"; done
+}
+
+# A comment cannot carry a check for the PR's head, so a review comment re-runs the PR's own gate runs.
+if [[ $GITHUB_EVENT_NAME == issue_comment ]]; then
+  HEAD_SHA=$(gh api "repos/$repo/pulls/$PR" --jq '.head.sha')
+  rerun_failed
+  exit 0
 fi
-echo "approved by $bdfl"
+
+fired=$(detectors)
+tier=Auto
+grep -q '^Review:' <<<"$fired" && tier=Review
+grep -q '^Gate:' <<<"$fired" && tier=Gate
+if [[ $explain == --explain ]]; then
+  echo "$tier"
+  [[ -n $fired ]] && echo "$fired"
+  exit 0
+fi
+echo "tier: $tier"
+[[ -n $fired ]] && echo "$fired"
+
+case $tier in
+  Auto) exit 0 ;;
+  Gate)
+    gh api -X POST "repos/$repo/issues/$PR/labels" -f "labels[]=gate" >/dev/null 2>&1 || true
+    gh api -X POST "repos/$repo/pulls/$PR/requested_reviewers" -f "reviewers[]=$bdfl" >/dev/null 2>&1 || true
+    state=$(gh api "repos/$repo/pulls/$PR/reviews" --paginate \
+      --jq "[.[] | select(.user.login == \"$bdfl\" and .commit_id == \"$HEAD_SHA\" and .state != \"COMMENTED\")] | last | .state // \"\"")
+    if [[ $state != APPROVED ]]; then
+      echo "waiting for $bdfl to approve $HEAD_SHA"
+      exit 1
+    fi
+    echo "approved by $bdfl" ;;
+  Review)
+    if ! review_approved; then
+      echo "waiting for an independent Mandate review approving $HEAD_SHA"
+      exit 1
+    fi
+    echo "approved by a reviewer session" ;;
+esac
+
+# Each run is its own check suite, so an earlier failure on this commit stays red until re-run.
+[[ $GITHUB_EVENT_NAME == pull_request_review ]] && rerun_failed
+exit 0

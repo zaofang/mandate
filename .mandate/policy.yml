@@ -1,0 +1,16 @@
+bdfl: amteb
+profile: tooling
+budget:
+  sessions_per_day: 12
+  concurrency: 2
+  turns_per_session: 200
+merge_method: squash
+release_cadence: on-request
+licences:
+  allow: [MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, Unicode-3.0, CC-BY-4.0]
+oracles:
+  - tests/
+tolerances: []
+contracts: []
+frozen_names: []
+needs_env_signatures: []
