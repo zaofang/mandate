@@ -1,0 +1,43 @@
+#!/usr/bin/env bash
+# mandate status [repo...]: whether agents may work on each repository, and what waits on others.
+set -euo pipefail
+
+raw() { gh api -H 'Accept: application/vnd.github.raw' "repos/$1/contents/$2"; }
+
+pages() { # pages <path?query> <jq>: every page of a list endpoint
+  local p=1 out
+  while out=$(gh api "$1&per_page=100&page=$p" --jq "$2") && [[ -n $out ]]; do
+    echo "$out"
+    p=$((p + 1))
+  done
+}
+
+report() {
+  local r=$1 status policy bdfl budget used why reasons=()
+  status=$(raw "$r" VISION.md | sed -n '2,/^---$/s/^status: *//p')
+  policy=$(raw "$r" .mandate/policy.yml | yq -o=json '.')
+  bdfl=$(jq -r '.bdfl' <<<"$policy")
+  budget=$(jq -r '.budget.sessions_per_day' <<<"$policy")
+  used=$(pages "repos/$r/issues/comments?since=$(date -u +%Y-%m-%dT00:00:00Z)" \
+    '.[].body | select(startswith("Mandate claim")) | capture("Session: (?<s>\\S+)").s' | sort -u | grep -c . || true)
+
+  [[ $status == active || $status == maintenance ]] || reasons+=("$status")
+  [[ $(gh api "repos/$r/issues?labels=control,paused&state=open" --jq length) == 0 ]] || reasons+=(paused)
+  ((used < budget)) || reasons+=("out of budget")
+
+  echo "repo $r"
+  echo "status $status"
+  if ((${#reasons[@]})); then printf -v why '%s, ' "${reasons[@]}"; echo "work no: ${why%, }"; else echo "work yes"; fi
+  echo "budget $((used < budget ? budget - used : 0))/$budget sessions left today"
+  gh api "repos/$r/milestones?state=open" --jq '.[] | "milestone \(.title): \(.closed_issues)/\(.open_issues + .closed_issues) issues closed"'
+  for q in "review-requested:$bdfl" "assignee:$bdfl"; do
+    gh api -X GET search/issues -f q="repo:$r is:open $q" --jq '.items[] | "ask #\(.number) \(.title)"'
+  done | sort -u -t' ' -k2,2
+  for l in blocked needs-env; do
+    pages "repos/$r/issues?labels=$l&state=open" ".[] | select(.pull_request | not) | \"$l #\(.number) \(.title)\""
+  done
+}
+
+here=$(dirname "$(readlink -f "$0")")
+(($#)) || set -- "$("$here/mandate-repo")"
+for r in "$@"; do report "$r"; done
