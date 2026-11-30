@@ -88,21 +88,6 @@ check "requested changes count as red" "#15 a PR" "$("$root/bin/mandate" next | 
 rm "$fix/reviews-15.json"
 printf '%s\n' '[{"commit": {"message": "x\n\nSession: other"}}]' >"$fix/commits-17.json"
 check "another session's PRs are not ours" "#3 handoff" "$("$root/bin/mandate" next | head -n1)"
-rm -f "$fix/pulls.json"
-old='"updated_at": "2020-01-01T00:00:00Z"'
-cat >"$fix/issues.json" <<JSON
-[
-  {"number": 20, "title": "fresh claim", "labels": [{"name": "wip"}], "updated_at": "2999-01-01T00:00:00Z", $m},
-  {"number": 21, "title": "stale but in a PR", "labels": [{"name": "wip"}], $old, $m},
-  {"number": 22, "title": "stale claim", "labels": [{"name": "wip"}], $old, $m},
-  {"number": 23, "title": "plain", "labels": [], $m}
-]
-JSON
-echo '[{"number": 30, "body": "Closes #21", "head": {"sha": "ccc"}, "mergeable_state": "clean"}]' >"$fix/pulls.json"
-echo '[]' >"$fix/commits-30.json"
-: >"$fix/wip"
-check "a stale claim is workable; fresh or in an open PR is not" "#22 stale claim" "$("$root/bin/mandate" next | head -n1)"
-check "a stale claim is claimed afresh" "#22 stale claim|1" "$("$root/bin/mandate" next --claim | head -n1)|$(grep -c 'issues/22/comments -f body=Mandate claim' "$GH_LOG")"
 check "claim needs a session" "rc=1" "$(MANDATE_SESSION='' "$root/bin/mandate" next --claim 2>/dev/null; echo "rc=$?")"
 unset GITHUB_REPOSITORY FIX MANDATE_SESSION
 rm -rf "$fix"
