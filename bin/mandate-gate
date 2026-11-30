@@ -58,14 +58,14 @@ diff_lines() { git diff -U0 "$BASE_REF"...HEAD -- "$2" | grep "^$1[^$1]" | cut -
 
 # Licence expression allowed: some OR-branch has every identifier in the allow list.
 licence_ok() {
-  local branch id ok
+  local branch id ok expr=${1//\// OR }
   while read -r branch; do
     ok=1
     for id in $(tr '()' '  ' <<<"$branch" | sed 's/ AND / /g; s/ WITH [^ ]*//g'); do
       jq -e --arg id "$id" '(.licences.allow // []) | index($id)' <<<"$policy" >/dev/null || ok=0
     done
     ((ok)) && return 0
-  done < <(sed 's#/# OR #g; s/ OR /\n/g' <<<"$1")
+  done <<<"${expr// OR /$'\n'}"
   return 1
 }
 
