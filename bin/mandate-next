@@ -14,17 +14,24 @@ pages() { # pages <path?query> <jq>: every page of a list endpoint
   done
 }
 
+# Issues named by `Closes #N` in open PRs: their claims stay held however old.
+in_pr() { gh api "repos/$repo/pulls?state=open&per_page=100" --jq '[.[] | (.body // "") | scan("Closes #([0-9]+)") | .[0] | tonumber]'; }
+
 pick() { # pick <max rank> [skip...]: number of the next workable issue, in the order of docs/spec/cli.md#mandate-next
-  local max=$1
+  local max=$1 held
   shift
-  pages "repos/$repo/issues?state=open" '.[]' | jq -s -r --argjson max "$max" --argjson skip "[$(IFS=,; echo "$*")]" '
+  held=$(in_pr)
+  pages "repos/$repo/issues?state=open" '.[]' | jq -s -r --argjson max "$max" --argjson skip "[$(IFS=,; echo "$*")]" \
+    --argjson held "${held:-[]}" --arg stale "$(jq -rn 'now - 7200 | todate')" '
     def deps: [(.body // "") | scan("Depends on #([0-9]+)") | .[0] | tonumber];
     map(.number) as $open
     | (map(deps) | add // []) as $wanted
     | map(select(.pull_request | not)
         | [.labels[].name] as $ls
         | select(.number as $n | $skip | index($n) | not)
-        | select($ls - ["wip", "blocked", "needs-env", "gate", "control"] == $ls)
+        | select($ls - ["blocked", "needs-env", "gate", "control"] == $ls)
+        # A claim with no activity for the session timeout and no open PR belongs to a dead session.
+        | select(($ls | index("wip") | not) or ((.updated_at // "9999") < $stale and (.number as $n | $held | index($n) | not)))
         | select(any(deps[]; . as $d | $open | index($d)) | not)
         | .rank = ([["reverse", "next", "handoff", "bug"] | to_entries[] | select(.value as $l | $ls | index($l)) | .key] | min // 4)
         | select(.rank <= $max and (.rank < 4 or .milestone != null))
