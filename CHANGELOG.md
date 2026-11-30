@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- `mandate status` prints `ci-down`, `stalled` and runner `identity` lines first; open asks are found again after GitHub search began requiring `is:issue` or `is:pr`.
 - `mandate-check` fails when a required check could be reported by more than one job, so a look-alike job cannot stand in for `mandate-gate` or `mandate-check`.
 - Every workflow is G4: CODEOWNERS owns `.github/workflows/`, so project CI changes are gated.
 - `agent-pr` runs on `workflow_run` from the default branch and reads the App key from the `agent-pr` environment; a new secret-free `agent-push` workflow triggers it.

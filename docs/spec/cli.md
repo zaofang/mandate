@@ -22,6 +22,14 @@ Output is plain text, one line per item, no banners or colour; success prints on
 | `mandate digest [--since <date>] [--post]` | Cross-project report to stdout; `--post` opens the digest issue |
 | `mandate check` | Lint ([enforcement](enforcement.md#mandate-check)); CI entry point |
 
+## `mandate status`
+
+Per repository, `repo` and `status` lines, then the health lines, then the rest:
+
+- `ci-down #N <sha>`: the newest open PR last updated at least 10 minutes ago that still merges has no required check run on its head. Required checks are read from the default branch's rules.
+- `stalled`: status `active`, `mandate next` has an issue, no claim comment and no agent-branch push in the last two hours.
+- `identity app|bdfl|<login>`: who made the newest agent-branch push, read from that push's workflow run. `bdfl` means a degraded runner.
+
 ## `mandate next`
 
 Picks from the active milestone and from `reverse`, `next`, `handoff` and `bug` issues, skipping issues labeled `blocked`, `needs-env` or `gate`, issues labeled `wip` unless the claim is stale, and issues whose `Depends on #N` targets are open. A claim is stale when the issue has had no activity for the session timeout, two hours, and no open PR says `Closes #N`: its session died without a `Handoff`, so the issue is workable again and `--claim` claims it afresh. Order:
