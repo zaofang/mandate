@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- `ci` runs on `main` after every merge and nightly; the new `mandate-main` workflow keeps one `bug` issue open while `main` is red and closes it when green. `mandate-check` requires the `ci` job to sit in a workflow named `ci` that runs on `push` and `schedule`.
 - `mandate status` prints `ci-down`, `stalled` and runner `identity` lines first; open asks are found again after GitHub search began requiring `is:issue` or `is:pr`.
 - `mandate-check` fails when a required check could be reported by more than one job, so a look-alike job cannot stand in for `mandate-gate` or `mandate-check`.
 - Every workflow is G4: CODEOWNERS owns `.github/workflows/`, so project CI changes are gated.

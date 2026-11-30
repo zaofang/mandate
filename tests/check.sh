@@ -11,8 +11,13 @@ project() {
   dir=$(mktemp -d)
   cp -R "$root/template/." "$dir"
   cat >"$dir/.github/workflows/stubs.yml" <<'YML'
-name: stubs
-on: pull_request
+name: ci
+on:
+  pull_request:
+  push:
+    branches: [main]
+  schedule:
+    - cron: '0 4 * * *'
 jobs:
   ci:
     runs-on: ubuntu-latest
@@ -48,7 +53,9 @@ project; adr 0001 accepted "uses <app>[bot]"; git -C "$dir" add -A; git -C "$dir
 project; printf '@AGENTS.md\n' >"$dir/CLAUDE.md"; expect fail "CLAUDE.md imports"
 project; echo extra >>"$dir/.mandate/agents.md"; expect fail "contract drift"
 project; rm "$dir/.github/workflows/stubs.yml"; expect fail "required check without job"
-project; sed -i 's/^on: pull_request$/on:\n  pull_request:\n    paths: [src\/**]/' "$dir/.github/workflows/stubs.yml"; expect fail "required check path-filtered"
+project; sed -i 's/^  pull_request:$/  pull_request:\n    paths: [src\/**]/' "$dir/.github/workflows/stubs.yml"; expect fail "required check path-filtered"
+project; sed -i '/^  schedule:$/,+1d' "$dir/.github/workflows/stubs.yml"; expect fail "ci not run nightly"
+project; sed -i 's/^name: ci$/name: tests/' "$dir/.github/workflows/stubs.yml"; expect fail "ci job outside the ci workflow"
 
 # A second job that could report a required check's name.
 job() { printf 'name: %s\non: %s\njobs:\n  %s:\n    name: "%s"\n    runs-on: ubuntu-latest\n    steps: [{run: "true"}]\n' "$1" "$2" "$1" "$3" >"$dir/.github/workflows/$1.yml"; }

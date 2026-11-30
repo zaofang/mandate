@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# mandate-main: after CI on the default branch, keep one `bug` issue open while it is red. Run by the mandate-main workflow.
+# Env: GH_TOKEN, GITHUB_REPOSITORY, BRANCH, CONCLUSION (of the ci run), HEAD_SHA, RUN_URL.
+# Red: opens the issue, or comments on the open one. Green: comments and closes it, which dates the restore.
+set -euo pipefail
+
+repo=$GITHUB_REPOSITORY
+title="$BRANCH is red"
+open=$(gh api "repos/$repo/issues?labels=bug&state=open&per_page=100" --jq ".[] | select(.title == \"$title\") | .number" | sed -n 1p)
+
+case $CONCLUSION in
+  success)
+    [[ -n $open ]] || exit 0
+    gh api "repos/$repo/issues/$open/comments" -f body="Green again at $HEAD_SHA: $RUN_URL" >/dev/null
+    gh api -X PATCH "repos/$repo/issues/$open" -f state=closed -f state_reason=completed >/dev/null
+    echo "closed #$open" ;;
+  failure | timed_out)
+    body="\`ci\` failed on \`$BRANCH\` at $HEAD_SHA: $RUN_URL"
+    if [[ -n $open ]]; then
+      gh api "repos/$repo/issues/$open/comments" -f body="$body" >/dev/null
+      echo "updated #$open"
+    else
+      gh api "repos/$repo/labels" -f name=bug >/dev/null 2>&1 || true
+      n=$(gh api "repos/$repo/issues" -f title="$title" -f body="$body"$'\n\nFirst fix: revert the change that turned it red, then fix forward.' -f 'labels[]=bug' --jq .number)
+      echo "opened #$n"
+    fi ;;
+  *) echo "ignored: $CONCLUSION" ;;
+esac
