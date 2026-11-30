@@ -84,6 +84,7 @@ Run in CI on every PR:
 - an ADR's Decision is unchanged unless a newer ADR supersedes it;
 - `CLAUDE.md` imports `.mandate/agents.md` and `AGENTS.md`, nothing else;
 - `.mandate/agents.md` matches the pinned framework version;
+- every ruleset with a pull request rule allows exactly the policy's `merge_method`;
 - the required `ci` job is in the workflow named `ci`, which also runs on `push` and `schedule`;
 - relative links in `docs/` resolve inside the repository; links to local paths fail;
 - task issue templates give every Acceptance box a `Verify:`;

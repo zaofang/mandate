@@ -6,7 +6,7 @@ Output is plain text, one line per item, no banners or colour; success prints on
 
 | Command | Effect |
 |---|---|
-| `mandate init <profile>` | Scaffold from the template, replacing `@BDFL` and the App id; create labels, rulesets, the control issue, topic `mandate`; run the canary; status inception |
+| `mandate init <profile>` | Scaffold from the template, replacing `@BDFL` and the App id; create labels, rulesets, the squash message setting (PR commit messages), the control issue, topic `mandate`; run the canary; status inception |
 | `mandate sync [--upgrade]` | Reapply template-managed files, labels and rulesets at the pinned version; `--upgrade` opens a G4 PR bumping `.mandate/version` |
 | `mandate status [repo...]` | State, whether agents may work, budget left, ci-down, stalled, runner identity, active milestone progress, open asks, blocked and `needs-env` issues |
 | `mandate next [--claim]` | Next workable issue: number, title, body; `--claim` labels it `wip` and comments the session id |

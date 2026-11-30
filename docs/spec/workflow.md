@@ -138,7 +138,7 @@ Agents never post commands.
 - Branch names are free; runners may pin them. The issue link is `Closes #N` in the PR body.
 - One issue per PR. Body: `Closes #N`, tier, summary, `Decisions:` lines, how it was verified, stage claimed.
 - Titles follow Conventional Commits; `!` marks breaking.
-- Squash merge unless policy sets another method.
+- Squash merge unless policy sets another method. A squash commit's message is the PR's commit messages, so `Session:` trailers reach `main`; no DCO ([ADR-0021](../adr/0021-provenance-without-dco.md)).
 - A PR has one tier. An implementation that needs a gated change waits for that change; the agent takes other work.
 - Merge on green with auto-merge, or through the merge queue where the plan offers one, so each merge is tested against the `main` it lands on.
 - An ungated PR open for more than 48 hours without progress is closed and its issue re-queued.

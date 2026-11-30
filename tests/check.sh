@@ -57,6 +57,14 @@ project; sed -i 's/^  pull_request:$/  pull_request:\n    paths: [src\/**]/' "$d
 project; sed -i '/^  schedule:$/,+1d' "$dir/.github/workflows/stubs.yml"; expect fail "ci not run nightly"
 project; sed -i 's/^name: ci$/name: tests/' "$dir/.github/workflows/stubs.yml"; expect fail "ci job outside the ci workflow"
 
+# The ruleset allows exactly the policy's merge method.
+methods() { jq --argjson m "$1" '(.rules[] | select(.type == "pull_request") | .parameters) |= if $m == null then del(.allowed_merge_methods) else .allowed_merge_methods = $m end' \
+  "$dir/.github/rulesets/main.json" >"$dir/m.json" && mv "$dir/m.json" "$dir/.github/rulesets/main.json"; }
+project; methods '["squash", "merge"]'; expect fail "ruleset allows a second merge method"
+project; methods null; expect fail "ruleset allows every merge method"
+project; sed -i 's/^merge_method: squash$/merge_method: merge/' "$dir/.mandate/policy.yml"; expect fail "policy merge, ruleset squash"
+project; sed -i 's/^merge_method: squash$/merge_method: merge/' "$dir/.mandate/policy.yml"; methods '["merge"]'; expect pass "policy and ruleset both merge"
+
 # A second job that could report a required check's name.
 job() { printf 'name: %s\non: %s\njobs:\n  %s:\n    name: "%s"\n    runs-on: ubuntu-latest\n    steps: [{run: "true"}]\n' "$1" "$2" "$1" "$3" >"$dir/.github/workflows/$1.yml"; }
 project; job extra pull_request mandate-gate; expect fail "duplicate required check"
