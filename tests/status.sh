@@ -17,7 +17,7 @@ cat >"$stub/gh" <<'SH'
 #!/usr/bin/env bash
 case "$*" in
   *contents/VISION.md*) printf -- '---\nname: p\nstatus: %s\n---\n# P\nstatus: ignored\n' "$STATUS" ;;
-  *contents/.mandate/policy.yml*) printf 'bdfl: b\nbudget:\n  sessions_per_day: %s\n' "$BUDGET" ;;
+  *contents/.mandate/policy.yml*) printf 'bdfl: b\nbudget:\n  sessions_per_day: %s\n  concurrency: 2\n' "$BUDGET" ;;
   *"issues/comments?"*"&page=1 "*) printf '%s\n' $SESSIONS ;;
   *"labels=control,paused"*) echo "$PAUSED" ;;
   *milestones*) echo "milestone 004 Runner: 2/8 issues closed" ;;
@@ -33,6 +33,7 @@ check "status of a working project" "repo o/r
 status active
 work yes
 budget 10/12 sessions left today
+live 2/2 sessions
 milestone 004 Runner: 2/8 issues closed
 ask #82 Gate change
 ask #9 Pick a name

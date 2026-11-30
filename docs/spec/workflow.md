@@ -19,7 +19,7 @@ The runner is a scheduled process in infra ([ADR-0019](../adr/0019-runner-heartb
 3. Skip it if it already runs `concurrency` live sessions (policy).
 4. Start a session with the prompt in `.mandate/session.md`, authenticated as the owner's App, never as the BDFL.
 
-The runner holds no state. Live sessions are counted from claim comments younger than the session timeout. Sessions spent today are counted from claim comments; at `sessions_per_day` the project is out of budget until the next day.
+The runner holds no state. Live sessions are counted from claim comments younger than the session timeout, two hours. Sessions spent today are counted from claim comments; at `sessions_per_day` the project is out of budget until the next day.
 
 A session works issues until `mandate next` is empty, its turn limit is reached, or its context is spent ([agents](agents.md)), then ends. The next tick starts a fresh one.
 

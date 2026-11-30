@@ -8,6 +8,7 @@
 - `mandate block <issue> <reason> [--env]`.
 - `mandate new <adr|milestone> <title>` and `mandate number`: drafts carry `NNNN`/`NNN` until the final commit assigns the next free numbers and fixes references.
 - `mandate next [--claim]`: reverse, next, handoff, bug, then the milestone issue most depended on; skips held and waiting issues; claims resolve races by first claim comment.
+- `mandate tick [--start]`: one runner pass; `mandate status` reports live sessions against `concurrency`.
 - Template CODEOWNERS and ruleset JSON in `template/.github/`.
 - Spec draft: overview, artifacts, workflow, agent contract, enforcement, profiles, CLI.
 - ADRs 0001 to 0013.
