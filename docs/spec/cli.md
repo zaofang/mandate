@@ -6,26 +6,33 @@ Output is plain text, one line per item, no banners or colour; success prints on
 
 | Command | Effect |
 |---|---|
-| `mandate init <profile>` | Scaffold from the template, replacing `@BDFL` in CODEOWNERS and the App id in `tags.json`; create labels, rulesets, topic `mandate`; status inception |
-| `mandate sync [--upgrade]` | Reapply template-managed files, labels and rulesets at the pinned version; `--upgrade` opens a gated PR bumping `.mandate/version`. Refuses a ruleset whose required checks fail `mandate check` |
-| `mandate status [repo...]` | State and whether agents may work in it ([lifecycle](overview.md#lifecycle)), stalled ([workflow](workflow.md#reporting)), active milestone progress, open gates, blocked issues |
+| `mandate init <profile>` | Scaffold from the template, replacing `@BDFL` and the App id; create labels, rulesets, the control issue, topic `mandate`; run the canary; status inception |
+| `mandate sync [--upgrade]` | Reapply template-managed files, labels and rulesets at the pinned version; `--upgrade` opens a G4 PR bumping `.mandate/version` |
+| `mandate status [repo...]` | State, whether agents may work, budget left, ci-down, stalled, runner identity, active milestone progress, open asks, blocked and `needs-env` issues |
 | `mandate next [--claim]` | Next workable issue: number, title, body; `--claim` labels it `wip` and comments the session id |
+| `mandate tick` | One runner pass over every project ([workflow](workflow.md#runner)); prints the sessions it would start, `--start` starts them |
+| `mandate tier [pr]` | The tier `mandate-gate` computes for a PR and why |
 | `mandate new <adr\|milestone> <title>` | Document from its template, numbered `NNNN` or `NNN`, on a new branch |
 | `mandate number` | Replace `NNNN`/`NNN` placeholders with the next free numbers; run as the final commit after merging main |
-| `mandate handoff <file>` | Commit a design-session document as a gated PR |
-| `mandate block <issue> <question>` | Label `blocked`, assign the BDFL, comment |
-| `mandate closeout` | Verify the milestone is done; scaffold Review and next proposal; close the GitHub milestone |
+| `mandate block <issue> <reason> [--env]` | Label `blocked` (or `needs-env`), comment, release the claim |
+| `mandate closeout` | Verify the milestone is done or out of appetite; scaffold Review; close the GitHub milestone |
+| `mandate plan` | Scaffold the next milestone from ROADMAP Next, `later` issues and the last Review |
 | `mandate release <version>` | Open the release PR |
-| `mandate digest [--since <date>] [--post]` | Cross-project summary to stdout; `--post` opens the digest issue |
+| `mandate handoff <file>` | Commit a design-session document as a PR at its paths' tier |
+| `mandate digest [--since <date>] [--post]` | Cross-project report to stdout; `--post` opens the digest issue |
 | `mandate check` | Lint ([enforcement](enforcement.md#mandate-check)); CI entry point |
 
 ## `mandate next`
 
-Picks from the active milestone, skipping issues labeled `wip` or `blocked` and issues whose `Depends on #N` targets are open. Order:
+Picks from the active milestone and from `reverse`, `handoff` and `bug` issues, skipping issues labeled `wip`, `blocked`, `needs-env` or `gate`, and issues whose `Depends on #N` targets are open. Order:
 
-1. the session's own open PR with failing checks or requested changes;
-2. the session's own gated PR that is no longer mergeable;
-3. the workable issue with the most open issues depending on it;
-4. lowest issue number, so creation order breaks ties.
+1. `reverse` issues;
+2. the session's own open PR with failing checks or requested changes, then its asks that are no longer mergeable;
+3. `handoff` issues;
+4. `bug` issues on `main`;
+5. the workable milestone issue with the most open issues depending on it;
+6. lowest issue number.
+
+When normative debt is in its ratchet ([workflow](workflow.md#normative-debt)), only issues that reduce it are workable.
 
 `--claim` writes the label, then re-reads the issue; if another session's claim comment precedes its own, it releases and picks again.

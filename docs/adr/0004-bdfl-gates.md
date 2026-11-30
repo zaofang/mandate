@@ -1,7 +1,7 @@
 ---
 id: 0004
 title: Vision, ADRs, milestone scope, public API, dependencies and releases require BDFL approval
-status: accepted
+status: superseded by 0018
 date: 2026-11-10
 ---
 ## Context

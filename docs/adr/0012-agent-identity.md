@@ -1,7 +1,7 @@
 ---
 id: 0012
 title: Agents act as a private GitHub App per owner
-status: accepted
+status: superseded by 0018
 date: 2026-11-10
 ---
 ## Context

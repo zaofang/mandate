@@ -17,6 +17,7 @@
 - Profile additions in `profiles/tooling/` and `profiles/game/`.
 
 ### Changed
+- Agent-first redesign: agents decide everything that can be undone; the BDFL gates direction, published contracts, releases, enforcement and the outside world (ADR-0018). Review tier with independent agent review; `/reverse` and other BDFL commands; milestones roll over without approval; a heartbeat runner keeps projects moving (ADR-0019). Lessons from yan and Ceteris in `docs/feedback/lessons-2026-11-30.md`.
 - No RFC artifact: multi-milestone changes are a ROADMAP entry plus ADRs; flow is measured from GitHub events, never estimated (ADR-0017, supersedes ADR-0008).
 - CLI: `mandate new <adr|milestone>` and `mandate number` replace `adr new`, `rfc new` and `milestone new`.
 - Milestone 003 covers the agent-loop commands; bootstrap and reporting commands move to 004.

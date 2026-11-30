@@ -1,7 +1,7 @@
 ---
 id: 0006
 title: Design sessions hand off complete documents that are committed as gated PRs
-status: accepted
+status: superseded by 0018
 date: 2026-11-10
 ---
 ## Context
