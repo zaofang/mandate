@@ -5,76 +5,62 @@ Normative for every agent session in a Mandate project. `AGENTS.md` adds project
 ## Start of session
 
 1. Run `mandate status`. Continue only if it says agents may work.
-2. Read `VISION.md` and the active milestone.
-3. `handoff` issues first. Then `mandate next --claim`. No issue returned: if every milestone issue is closed, do the close-out; otherwise end the session.
-4. Read the ADRs and docs the issue references.
+2. Read `VISION.md`, `.mandate/policy.yml` and the active milestone.
+3. Take work with `mandate next --claim`. It returns, in order: `reverse` issues, your own PRs with failing checks or requested changes, `handoff` issues, then milestone issues. Nothing returned and the milestone is done: close out and plan the next ([workflow](workflow.md#milestone-loop)). Nothing returned otherwise: end the session.
+4. Read the ADRs and files the issue references, and nothing else you do not need.
 
 ## Work
 
-- One issue, one branch, one PR. Push the branch; the `agent-pr` workflow opens the PR. Stay inside the issue and the milestone.
-- Decide ungated matters yourself. Record non-obvious choices in the PR body.
-- Finish before starting: before claiming new work, fix your own PR with failing checks or requested changes, then any gate of yours that is no longer mergeable. Hold at most one unmerged ungated PR.
-- Done means: acceptance boxes ticked, each with its `Verify:` passing, tests cover the change, CI green, `docs/architecture.md` updated if structure changed, an Unreleased changelog entry for user-visible changes.
-- Ungated PR: `gh pr merge --auto --squash`, then take the next issue.
-- Reporting is not a stopping point. While `mandate next` returns an issue, take it, each from a fresh context where the runner allows: state lives on GitHub, nothing carries over.
+- One issue, one branch, one PR. Push the branch; `agent-pr` opens the PR. Stay inside the issue.
+- Decide every ungated matter yourself. Never ask the BDFL a question that is not a gate. Record choices under `Decisions:` in the PR body, or as an ADR when they constrain future work.
+- State the PR's tier in its body. Unsure: the higher tier.
+- Done means: Acceptance boxes ticked with their `Verify:` passing, tests cover the change, CI green, `docs/architecture.md` updated if structure changed, an Unreleased changelog entry for user-visible changes.
+- Auto tier: enable auto-merge, then take the next issue. Review tier: request a reviewer session ([workflow](workflow.md#review-tier)), then take the next issue.
+- Finish before starting: hold at most one unmerged ungated PR of your own; fix it before claiming new work.
+- Reporting is not a stopping point. While `mandate next` returns an issue and the turn budget lasts, take it. State lives on GitHub; nothing carries over between issues.
 - Fetch only what you need: name fields (`--json number,title`), read CI failures with `gh run view --log-failed`, tail long logs.
-- A session that stops with a claimed issue unfinished comments on it, headed `Handoff`: state, next step, how to verify, open questions. Then it removes `wip`. Session memory never holds queue order or open items.
+- A session that stops with a claimed issue unfinished comments on it, headed `Handoff`: state, next step, how to verify. Then it removes `wip`.
 
-## Gated matters
+## Quality
 
-When an issue needs a gated change (dependency, public API, architecture, scope):
+- A normative change (spec text, ADR decision, acceptance) lands with the test or code that makes it true.
+- A component with no call path from a real run is `parked`, with a wiring issue. At most three per project.
+- Never weaken, skip, quarantine or special-case a test or check to reach green. Changing an oracle is Review tier and states why the oracle was wrong.
+- A pass criterion fixed before a run is not changed after seeing the result, except by a Review-tier PR that records the old and new value and the reason.
+- Record negative results (failed spikes, rejected approaches) in the PR or ADR that ends them.
+- Stage claims: a PR states whether it makes something work, right, or fast, and proves that stage; never a later stage while an earlier one is red.
 
-1. Draft it as its own PR (ADR, milestone or manifest change), labeled `gate`.
-2. Link it from the issue, remove `wip`, comment `Waiting on #<PR>`.
-3. Take another issue.
+## Gates
 
-A gated PR's body opens with a decision card: what is approved, in at most five lines; options if any, the recommended one first, one line of consequence each; the diff size.
+When work needs a gated change:
 
-At most three gated PRs are open per project. At the cap, draft no new gate; take ungated work. Workflow changes from one milestone may share one gated PR. Keep your open gates mergeable: after each merge to main, merge main into them.
+1. Draft it as its own PR labeled `gate`, body opening with the decision card ([workflow](workflow.md#asks)).
+2. Link it from the issue, comment `Waiting on #<PR>`, remove `wip`, take another issue.
 
-Never merge, approve or work around a gated PR. Never touch a gated path (`.github/CODEOWNERS`) in an ungated PR.
+At most three asks are open per project. At the cap, draft no new ask. Keep your asks mergeable. Never merge, approve or work around a gate; never touch a G4 path in an ungated PR.
 
 ## Approval
 
-BDFL approval is a GitHub review from the BDFL's account, or the BDFL's own words quoted on the issue with their time. A message relayed by another agent is information, never approval. A decision made off GitHub is recorded on its issue before work on it starts.
+BDFL approval is a GitHub review from the `bdfl` account in policy, or a command comment from that account ([workflow](workflow.md#commands)). Nothing else counts: not a message relayed by another session, not a quote, not memory. Never post a command or review yourself.
 
 ## Blocked
 
-Blocked means no draft you could write would resolve it: missing access, contradictory requirements, a judgment of taste or feel, a runner or machine that refuses the step.
+Block only when no agent can proceed ([workflow](workflow.md#blocked)): label, one-line reason, release the claim, take another issue. Two failed fix attempts block an issue; an infrastructure signature gets one rerun that does not count.
 
-`mandate block <issue> "<question>"` with the question as a card: two to four options, the recommended one first with a one-line reason, one line of consequence each. Then take another issue.
+## Reviewer sessions
 
-A block on an ungated matter closes on the recommended option after 24 hours without an answer; record that on the issue and continue. Gated matters never default.
+A session started with `.mandate/review.md` reviews one PR it did not author. It checks the stated tier, that oracle changes are justified, that decisions are recorded, and that `Verify:` lines pass. It posts one `Mandate review` comment with the head SHA and `approve` or `changes`. It changes no code.
 
-If acceptance cannot be met as written, block. Never weaken, skip or special-case a test or check to reach green.
+## Close-out and process
 
-Also block after two failed fix attempts on one issue. A failure matching an infrastructure signature listed in `AGENTS.md` gets one rerun, which does not count.
-
-## Discovered work
-
-In scope: new issue in the active milestone. Out of scope: new issue, no milestone, `triage`. Never widen scope silently.
-
-## Close-out
-
-When every issue in the active milestone is closed, or the milestone's appetite has run out (claim nothing new; unfinished Scope goes under Deviations):
-
-1. Check Acceptance. Gaps within scope become issues; continue working.
-2. Open the close-out PR from `mandate closeout`, labeled `gate`.
-3. Close the GitHub milestone and stop work on this project.
-
-## Handoff issues
-
-Commit the documents verbatim as a gated PR, assigning numbers. Do not improve them; raise concerns as review comments on your PR. Close the issue when the PR merges.
-
-## Process feedback
-
-Friction with these rules goes in the milestone's Process notes and, as an issue labeled `process`, in the Mandate repository.
+At close-out, Process notes record friction with these rules. Each note that proposes a rule change becomes an issue in the Mandate repository.
 
 ## Never
 
-- Act as the BDFL: open PRs, submit reviews, or change rulesets and secrets. Push a branch; `agent-pr` opens the PR.
+- Act as the BDFL: approve, post commands, change rulesets or secrets. Push a branch; `agent-pr` opens the PR.
 - Push to the default branch, force-push a branch with an open PR, or rewrite published history.
 - Create tags or releases except through the release procedure.
-- Weaken enforcement: CI, tests, CODEOWNERS, rulesets, these rules.
+- Weaken enforcement: G4 files, required checks, these rules.
+- Spend money, create accounts, accept terms, or send anything beyond the repository in the BDFL's name.
 - Change another repository except by opening issues there.
 - Delete issues, docs, or branches with open PRs.

@@ -2,101 +2,178 @@
 
 ## Bootstrap
 
-Before a project's rules exist:
-
-1. The BDFL creates the repository and sets the topic `mandate` (agents have no administration access).
+1. The BDFL creates the repository, installs the owner's App, sets the topic `mandate` and the App secrets (agents have no administration access).
 2. One initial commit goes to `main`; the only push to the default branch ever allowed.
-3. An agent creates the labels below and opens the inception PR (`VISION.md`, first ADRs, milestone 001).
-4. CODEOWNERS and rulesets are applied before the inception PR merges.
+3. An agent runs `mandate init <profile>`: template files, labels, rulesets, the control issue, a canary workflow run on a PR.
+4. The agent opens the inception PR: `VISION.md` (G1) drafted from the BDFL's handoff, with `.mandate/policy.yml` (G4) in the same PR. Everything else (roadmap, first milestone, ADRs) is Auto and follows.
+5. The BDFL merges it. The project is active.
+
+A project cannot leave inception until the canary has run, so every required check is known to report.
+
+## Runner
+
+The runner is a scheduled process in infra ([ADR-0019](../adr/0019-runner-heartbeat.md)). Every tick (default 30 minutes), for each project found by topic `mandate` on the owners in `~/.config/mandate/owners`:
+
+1. Skip it unless `mandate status` says agents may work: active or maintenance, not paused, budget left.
+2. Skip it if `mandate next` returns nothing.
+3. Skip it if it already runs `concurrency` live sessions (policy).
+4. Start a session with the prompt in `.mandate/session.md`, authenticated as the owner's App, never as the BDFL.
+
+The runner holds no state. Live sessions are counted from claim comments younger than the session timeout. Sessions spent today are counted from claim comments; at `sessions_per_day` the project is out of budget until the next day.
+
+A session works issues until `mandate next` is empty, its turn limit is reached, or its context is spent ([agents](agents.md)), then ends. The next tick starts a fresh one.
+
+## Queue
+
+GitHub issues are the only queue. `mandate next` orders it ([cli](cli.md#mandate-next)). No other document lists open work: no tracker issue with checkboxes, no queue in memory.
+
+Sources of issues, all Auto:
+
+- Decomposition of the active milestone's Scope.
+- Discovered work: in scope, an issue in the active milestone; out of scope, an issue with no milestone, labeled `later`.
+- `bug` reports, failed checks on `main`, dependency alerts.
+- `/reverse` commands ([reversal](#reversal)).
+- Process notes from close-outs.
 
 ## Milestone loop
 
-1. **Approve.** The BDFL merges a milestone proposal. An agent creates the GitHub milestone `NNN <title>` and decomposes Scope into task issues in it.
-2. **Execute.** Agents pull issues ([agents](agents.md)); one PR per issue.
-3. **Discover.** In-scope work found along the way becomes a new issue in the milestone. Out-of-scope work becomes an issue with no milestone, labeled `triage`. The BDFL may pull a `triage` issue into the active milestone by setting its milestone; that act approves the scope. Agents never do it.
-4. **Close out.** When every milestone issue is closed, an agent opens one gated PR that:
-   - fills the milestone's Review and sets status `done`;
-   - lists Scope ids with no closed issue and closed issues with no Scope id (`mandate closeout` computes both);
-   - lists `parked` components and default-off switches added in the milestone, each enabled, given a wiring issue, or removed;
-   - proposes the next milestone, drawn from ROADMAP Next and `triage` issues;
-   - updates `ROADMAP.md`;
-   - recommends a release if one is due.
+1. **Plan.** An agent writes the next milestone file from `ROADMAP.md` Next, `later` issues and the last Review, merges it (Auto), creates the GitHub milestone `NNN <title>` and decomposes Scope into issues.
+2. **Execute.** Sessions pull issues; one PR per issue.
+3. **Close out.** When every issue is closed or the appetite has run out, an agent fills Review (Shipped, Deviations, Process notes), checks Acceptance, lists parked components and default-off switches, updates `ROADMAP.md`, closes the GitHub milestone, and opens a release PR if one is due (G3). One Auto PR.
+4. **Roll.** Step 1 starts in the same session. The BDFL is notified on the control issue; `/reverse` on the new milestone PR replans it.
 
-   It then closes the GitHub milestone. The project is now awaiting.
-5. **Decide.** The BDFL merges (back to step 1), requests changes (agents revise the PR), or closes it with a comment saying what happens instead.
+When `ROADMAP.md` is empty, agents derive Next from `VISION.md` goals and success criteria not yet met. When none are left, they open a G1 PR proposing maintenance or new goals, and the project works only `bug` and `later` issues meanwhile.
 
-A component merged with no call path from a real run is `parked`: its PR says so and opens a wiring issue. At most three are parked per milestone. A wiring PR includes a test with the component switched on.
+A component merged with no call path from a real run is `parked`: its PR says so and opens a wiring issue. At most three are parked per project. A wiring PR includes a test with the component switched on.
+
+## Decisions
+
+A decision is a choice between alternatives that a later reader could question.
+
+- Recorded in the PR body under `Decisions:`, one line each, or as an ADR when it constrains future work beyond one PR.
+- An ADR lands in the PR that implements it, or names the open issue it unblocks in the active milestone. No speculative ADRs.
+- Status is derived: merged means in force; a newer ADR's `supersedes:` marks the old one.
+- Taste (feel, art direction, tuning targets) is decided like any other matter, with the reason recorded.
+
+## Asks
+
+An ask is anything that waits on the BDFL. Only gated changes are asks.
+
+- A gated change is a PR labeled `gate` whose body opens with a decision card: what is approved, in at most five lines; options if any, the recommended one first, one line of consequence each.
+- Approval is the BDFL's GitHub review. `/pick N` on the PR makes the agent revise it to option N; approval follows on the revised PR.
+- Something only the BDFL can do (an account, a payment, a licence acceptance) is an issue labeled `gate`, assigned to him, with the same card.
+- At most three asks are open per project. At the cap, agents draft no new ask and take other work.
+- Asks never default. Work that depends on an ask waits; all other work continues.
+- Agents keep their asks mergeable: after each merge to `main`, they merge `main` into them.
+
+## Review tier
+
+A Review-tier PR needs an approving review from a reviewer session: a fresh session that did not author any commit in the PR, started with the review prompt in `.mandate/review.md`. The reviewer posts a PR comment headed `Mandate review` with the head SHA and `approve` or `changes`, and the reasons. `mandate-gate` passes the Review requirement when such an `approve` matches the head SHA. Two `changes` verdicts on one PR make it `stuck`, which counts as a block for its issue.
+
+## Blocked
+
+Blocked means no agent can proceed: a step a runner refuses, a missing machine or service (`needs-env`), or acceptance that cannot be met as written.
+
+- Label the issue `blocked` or `needs-env`, comment one line naming what is missing, release the claim, take other work.
+- A `needs-env` issue is also an infra request: the digest lists them, grouped by capability.
+- Two failed fix attempts on one issue block it. A failure matching an infrastructure signature in `AGENTS.md` gets one rerun, which does not count.
+- An ungated question is never a block: decide it.
+
+## Reversal
+
+Every agent decision can be reversed by the BDFL.
+
+- `/reverse` on a merged PR, an ADR's PR or a milestone PR opens an issue labeled `reverse`, first in `mandate next`. The agent reverts or supersedes the change, Auto unless the revert itself touches a gate.
+- `/reverse <reason>` carries the reason into the new issue and, when the change was an ADR, into the superseding ADR.
+
+## Commands
+
+The BDFL steers by commenting from his own account. The `mandate-command` workflow acts only on comments whose author is the `bdfl` login in policy; any other author is ignored.
+
+| Command | Where | Effect |
+|---|---|---|
+| `/reverse [reason]` | merged PR | opens a `reverse` issue |
+| `/pick N` | gated PR | agent revises the PR to option N |
+| `/pause`, `/resume` | control issue | sets or clears `paused` |
+| `/drop` | issue or open PR | closes it as not planned; agents do not reopen it |
+| `/next <text>` | control issue | opens an issue with the text, first in the queue |
+
+Agents never post commands.
 
 ## Labels
 
 | Label | Meaning | Set by |
 |---|---|---|
-| `gate` | Needs a BDFL decision | agents, CI |
-| `blocked` | Waiting on the BDFL: an agent question, work only the BDFL can do (accounts, purchases, taste calls), or a step the runner or machine refuses; the comment names which. Assigned to the BDFL | anyone |
-| `wip` | Claimed by an agent session | agents |
-| `triage` | Out-of-scope discovery, considered at the next close-out | agents |
+| `gate` | Ask waiting on the BDFL | agents, CI |
+| `blocked` | No agent can proceed; comment names why | agents |
+| `needs-env` | Needs a machine, service or capability agents lack | agents |
+| `wip` | Claimed by a session | agents |
+| `later` | Out-of-scope discovery, for a future milestone | agents |
+| `reverse` | Reversal requested by the BDFL | `mandate-command` |
+| `parked` | Merged component with no call path yet | agents |
 | `bug` | Defect | anyone |
 | `release` | Release PR | agents |
 | `handoff` | Issue carrying a design-session document | BDFL |
-| `process` | Framework repo only: request to change Mandate | agents |
-| `digest` | Framework repo only: weekly digest | agent runner |
-
-PR kind is carried by the title, not labels.
+| `paused` | Control issue: project paused | `mandate-command` |
+| `digest` | Framework repo only: weekly digest | runner |
 
 ## Branches and PRs
 
-- Branch names are free; runners may pin them. The issue link is the PR body's `Closes #N`.
-- One issue per PR. Body: `Closes #N`, summary, non-obvious decisions, how it was verified.
-- Titles follow Conventional Commits (`feat:`, `fix:`, `docs:`, `refactor:`, `test:`, `chore:`; `!` marks breaking).
-- Squash merge only; linear history.
-- A PR is either gated or ungated, never both. An implementation that needs a gated change waits for that change's PR to merge.
-- Ungated PRs auto-merge on green CI. Gated PRs get the `gate` label and a review request to the BDFL.
+- Branch names are free; runners may pin them. The issue link is `Closes #N` in the PR body.
+- One issue per PR. Body: `Closes #N`, tier, summary, `Decisions:` lines, how it was verified, stage claimed.
+- Titles follow Conventional Commits; `!` marks breaking.
+- Squash merge unless policy sets another method.
+- A PR has one tier. An implementation that needs a gated change waits for that change; the agent takes other work.
+- Merge on green with auto-merge, or through the merge queue where the plan offers one.
+- An ungated PR open for more than 48 hours without progress is closed and its issue re-queued.
+- Numbers (ADR, milestone, spec rows) are assigned by `mandate number` in the final commit after merging `main`.
 
 ## Releases
 
-Opened by an agent when the BDFL asks, or after a close-out PR that recommended one merges.
+G3. An agent opens the release PR when the BDFL asks with `/next`, or at a close-out whose milestone ships user-visible changes and the policy's release cadence is due.
 
-1. `mandate release <version>`: one PR with the version bump and the Unreleased section moved under the version. Labeled `release`; gated.
-2. On merge, the release workflow tags `v<version>` and creates the GitHub release from the changelog section.
+1. `mandate release <version>`: version bump and the Unreleased section moved under the version, labeled `release` and `gate`.
+2. On merge, the release workflow tags `v<version>` and creates the GitHub release from the changelog section, using a key held in an environment limited to `main`.
 
 Versioning is SemVer.
 
 ## Handoff
 
-Design sessions in claude.ai produce gated documents; handoff gets them into the repo unchanged.
-
-A design session ends with one or more complete documents in [artifact](artifacts.md) formats. Each is a level-3 heading holding its target path in backticks, followed by one fenced `markdown` block with the whole file. The claude.ai project instructions, shipped as `.mandate/design-session.md`, require this ending. Numbers may be left as `NNNN`.
-
-Delivery, either way:
-
-- **Phone:** open an issue labeled `handoff`, paste the documents. An agent commits them verbatim as a gated PR, assigning numbers, and flags any problems as review comments on its own PR.
-- **Desktop:** `mandate handoff <file>` opens the PR directly.
-
-Approving the PR confirms the transcription. The claude.ai project carries `VISION.md`, `ROADMAP.md`, `docs/architecture.md` and the ADRs as knowledge so design sessions start from the current state.
+A design session in claude.ai ends with complete documents ([design-session](../../.mandate/design-session.md)). The BDFL pastes them into an issue labeled `handoff`; an agent commits them verbatim, assigning numbers, in a PR whose tier follows the paths it touches. Only `VISION.md` handoffs are gated.
 
 ## Reporting
 
 | Event | Channel |
 |---|---|
-| Gated PR opened | Review request from CODEOWNERS; GitHub Mobile push |
-| Agent blocked | Issue assigned to the BDFL; GitHub Mobile push |
-| Weekly | Digest issue in the Mandate repository, mentioning the BDFL; GitHub Mobile push |
+| Ask opened | Review request or assignment; GitHub Mobile push |
+| Project stalled, ci-down, or out of budget | Comment on the control issue mentioning the BDFL |
+| Milestone rolled | Comment on the control issue |
+| Weekly | Digest issue in the Mandate repository mentioning the BDFL |
 
-A project is **ci-down** when its last required-check run is older than its last push to a PR. `mandate status` and the digest report it before everything else.
+A project is **ci-down** when its last required-check run is older than its last push to a PR. **Stalled**: active, `mandate next` has an issue, and the last agent activity is older than 2 hours. Both are reported before anything else.
 
-A project is **stalled** when it is active, `mandate next` has an issue, and the last agent activity (claim comment, push, PR event) is older than 2 hours. `mandate status` and the digest report it.
+`mandate digest` reports per project, in order:
 
-`mandate digest` reports per project: state, ci-down, stalled, active milestone progress, open gates with age and mergeable state, blocked issues, `triage` count, PRs merged in the period, ADRs past their `revisit` date. ci-down and stalled projects, gates and blocks come first.
+1. ci-down, stalled, out of budget, paused.
+2. Open asks, oldest first, with age and mergeable state.
+3. Decisions made in the period: milestone plans, ADRs, dependency additions, oracle changes, Review-tier merges. One line each, linked, so `/reverse` is one tap away.
+4. `blocked` and `needs-env` issues, grouped by cause.
+5. Milestone progress, parked components, normative debt.
+6. Flow figures.
 
-Flow figures, computed from GitHub events only, never entered ([ADR-0017](../adr/0017-process-weight.md)):
+Flow figures are computed from GitHub events only, never entered:
 
 | Figure | Definition |
 |---|---|
 | Cycle time | claim comment to merge, per issue; median and 85th percentile |
-| Gate wait | gated PR opened to BDFL approval; per gate and median |
+| Ask wait | ask opened to BDFL answer; median and oldest |
 | Throughput | issues closed per week |
 | Rework rate | share of merged PRs followed within 14 days by a `fix:` or revert PR touching the same files |
+| Reversal rate | `/reverse` commands per agent decision |
+| Session yield | merged PRs per session started |
 
-Every figure carries the commit and date it was computed at. An issue past the 85th percentile of cycle time, or on its second fix attempt, is a candidate to split. The agent runner runs `mandate digest --post` weekly; it opens a new issue labeled `digest` and closes the previous one.
+Every figure carries the commit and date it was computed at. The runner posts the digest weekly; it opens a new issue labeled `digest` and closes the previous one.
 
-Projects are found by the GitHub topic `mandate` on the owners listed in `~/.config/mandate/owners`.
+## Normative debt
+
+Normative statements (spec rows, ADR decisions, acceptance boxes) with no test or code that implements them are normative debt. `mandate digest` counts them per profile ([profiles](profiles.md)). When debt grows across two consecutive digests, agents stop adding normative text in that project and work only on reducing it until it falls below the earlier figure.

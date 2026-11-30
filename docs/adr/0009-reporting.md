@@ -1,7 +1,7 @@
 ---
 id: 0009
 title: Report through review requests, push on block, and a periodic digest
-status: accepted
+status: superseded by 0018
 date: 2026-11-10
 ---
 ## Context

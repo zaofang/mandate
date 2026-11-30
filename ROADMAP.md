@@ -3,8 +3,9 @@
 Future intent. Past and current milestones are in docs/milestones/.
 
 ## Next
-- Bootstrap and reporting commands (milestone 004): `mandate init`, `sync`, `release`, `digest`, `handoff`.
-- Tooling pilot: one zaofang project (yan or db) runs one milestone under Mandate; spec revised from its process notes.
+- Agent-first redesign (ADR-0018, ADR-0019): `policy.yml`, narrowed CODEOWNERS, tier computation in `mandate-gate`, `mandate-command`, reviewer prompt, oracle ratchet; milestone 003's CLI re-scoped to the new `next` order, `tick` and `tier`.
+- Runner: `mandate tick` and the session prompt, hosted by infra on agent-1.
+- Pilot: one zaofang project (yan or db) runs two milestones unattended; spec revised from its process notes.
 
 ## Later
-- Game pilot: one animal-spirits project runs one milestone under Mandate.
+- Game pilot: Ceteris or another animal-spirits project runs under Mandate.

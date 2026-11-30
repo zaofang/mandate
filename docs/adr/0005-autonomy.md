@@ -1,7 +1,7 @@
 ---
 id: 0005
 title: Agents run unattended within an approved milestone and pause at its end
-status: accepted
+status: superseded by 0018
 date: 2026-11-10
 ---
 ## Context
