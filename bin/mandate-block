@@ -1,0 +1,17 @@
+#!/usr/bin/env bash
+# mandate block <issue> <reason> [--env]: label blocked (needs-env with --env), comment the reason, release the claim.
+set -euo pipefail
+
+label=blocked
+args=()
+for a in "$@"; do
+  if [[ $a == --env ]]; then label=needs-env; else args+=("$a"); fi
+done
+((${#args[@]} == 2)) || { echo "usage: mandate block <issue> <reason> [--env]" >&2; exit 1; }
+n=${args[0]#\#} reason=${args[1]}
+repo=$("$(dirname "$(readlink -f "$0")")/mandate-repo")
+
+gh api -X POST "repos/$repo/issues/$n/labels" -f "labels[]=$label" >/dev/null
+gh api -X POST "repos/$repo/issues/$n/comments" -f body="$label: $reason" >/dev/null
+gh api -X DELETE "repos/$repo/issues/$n/labels/wip" >/dev/null 2>&1 || true
+echo "#$n $label"
