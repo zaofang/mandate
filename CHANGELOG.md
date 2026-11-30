@@ -4,6 +4,7 @@
 
 ### Added
 - `mandate` dispatcher and `mandate tier [pr]`.
+- `mandate status [repo...]`: whether agents may work (VISION status, `paused`, sessions left today), milestone progress, asks, `blocked` and `needs-env` issues.
 - Template CODEOWNERS and ruleset JSON in `template/.github/`.
 - Spec draft: overview, artifacts, workflow, agent contract, enforcement, profiles, CLI.
 - ADRs 0001 to 0013.
