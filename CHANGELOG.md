@@ -2,6 +2,9 @@
 
 ## Unreleased
 
+### Changed
+- `mandate next` puts the session's own red or unmergeable PRs after `reverse` and `next` issues.
+
 ### Added
 - `mandate` dispatcher and `mandate tier [pr]`.
 - `mandate status [repo...]`: whether agents may work (VISION status, `paused`, sessions left today), milestone progress, asks, `blocked` and `needs-env` issues.

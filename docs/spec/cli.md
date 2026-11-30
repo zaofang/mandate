@@ -35,6 +35,8 @@ Picks from the active milestone and from `reverse`, `next`, `handoff` and `bug` 
 
 When normative debt is in its ratchet ([workflow](workflow.md#normative-debt)), only issues that reduce it are workable.
 
+A session's own PR is one whose commits carry `Session: <id>` from `MANDATE_SESSION`; it is shown, not claimed. A failing `mandate-gate` check means the PR waits for review, so it does not count as failing.
+
 `--claim` writes the label, then re-reads the issue; if another session's claim comment precedes its own, it releases and picks again.
 
 A claim comment's first line is `Mandate claim`; a later line is `Session: <id>`, from `MANDATE_SESSION`. A claim older than two minutes is not a rival: the race is only between claims made together.
