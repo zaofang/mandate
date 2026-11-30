@@ -23,6 +23,7 @@
 - Profile additions in `profiles/tooling/` and `profiles/game/`.
 
 ### Changed
+- `mandate-gate` requests the BDFL's review on a Review-tier PR that has no verdict, and this repository runs the gate from the base branch.
 - `mandate-gate`: the BDFL's approval of the head commit also passes Review tier.
 - Enforcement for the agent-first tiers: `.mandate/policy.yml`; CODEOWNERS narrowed to G1 and G4 paths; `mandate-gate` computes Gate, Review or Auto from the diff, labels and policy read from the base branch, and accepts independent `Mandate review` comments; `mandate-command` acts on BDFL `/reverse`, `/pick`, `/pause`, `/resume`, `/drop` and `/next`; `.mandate/review.md` and `.mandate/session.md` prompts; `Session:` commit trailers.
 - Agent-first redesign: agents decide everything that can be undone; the BDFL gates direction, published contracts, releases, enforcement and the outside world (ADR-0018). Review tier with independent agent review; `/reverse` and other BDFL commands; milestones roll over without approval; a heartbeat runner keeps projects moving (ADR-0019). Lessons from yan and Ceteris in `docs/feedback/lessons-2026-11-30.md`.
