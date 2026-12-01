@@ -14,6 +14,7 @@ project() {
 name: ci
 on:
   pull_request:
+  merge_group:
   push:
     branches: [main]
   schedule:
@@ -56,6 +57,9 @@ project; echo extra >>"$dir/.mandate/agents.md"; expect fail "contract drift"
 project; rm "$dir/.github/workflows/stubs.yml"; expect fail "required check without job"
 project; sed -i 's/^  pull_request:$/  pull_request:\n    paths: [src\/**]/' "$dir/.github/workflows/stubs.yml"; expect fail "required check path-filtered"
 project; sed -i '/^  schedule:$/,+1d' "$dir/.github/workflows/stubs.yml"; expect fail "ci not run nightly"
+project; sed -i '/^  merge_group:$/d' "$dir/.github/workflows/stubs.yml"; expect fail "ci not run on merge_group"
+project; sed -i '/^  merge_group:$/d' "$dir/.github/workflows/mandate-gate.yml"; expect fail "mandate-gate not run on merge_group"
+project; sed -i '/^  merge_group:$/d' "$dir/.github/workflows/mandate-check.yml"; expect fail "mandate-check not run on merge_group"
 project; sed -i 's/^name: ci$/name: tests/' "$dir/.github/workflows/stubs.yml"; expect fail "ci job outside the ci workflow"
 
 # The ruleset allows exactly the policy's merge method.

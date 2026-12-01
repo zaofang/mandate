@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # mandate start <repo> <session>: the runner host's start hook. Runs one unattended Claude Code
 # session on a fresh clone, as the owner's App, with the prompt read from stdin.
-# Install as ~/.config/mandate/start; mandate tick --start calls it.
+# Install as ~/.config/mandate/start; mandate tick --start calls it, logs its output and reads its exit code.
 set -euo pipefail
 
 repo=${1:?usage: mandate start <repo> <session>}
@@ -11,7 +11,6 @@ bin=$(dirname "$(readlink -f "$0")")
 dir=${MANDATE_WORK:-$HOME/.local/share/mandate}/$session
 mkdir -p "$dir/bin"
 prompt=$(cat)
-exec >>"$dir/log" 2>&1
 
 # Installation tokens last an hour and a session up to two, so gh and git mint one per use.
 real_gh=$(command -v gh)
@@ -36,4 +35,5 @@ echo "start $(date -u +%FT%TZ) $repo $session"
 code=0
 ${MANDATE_CLAUDE:-claude} -p --dangerously-skip-permissions --max-turns "${turns:-200}" <<<"$prompt" || code=$?
 echo "end $(date -u +%FT%TZ) exit $code"
-cd "$dir" && rm -rf repo bin
+cd / && rm -rf "$dir"
+exit "$code"

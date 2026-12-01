@@ -6,14 +6,18 @@ on:
     types: [submitted, dismissed]
   issue_comment:
     types: [created]
+  merge_group:
 permissions:
   actions: write
   contents: read
   pull-requests: write
 jobs:
   mandate-gate:
-    # A comment only matters when it is a reviewer session's verdict on a PR.
-    if: github.event_name != 'issue_comment' || (github.event.issue.pull_request && startsWith(github.event.comment.body, 'Mandate review'))
+    # A comment only matters when it is a reviewer session's verdict on a PR. In the merge queue the job is skipped,
+    # which reports success: the gate judges the PR, which passed it before entering the queue.
+    if: >-
+      github.event_name != 'merge_group' &&
+      (github.event_name != 'issue_comment' || (github.event.issue.pull_request && startsWith(github.event.comment.body, 'Mandate review')))
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4

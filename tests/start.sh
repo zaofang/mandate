@@ -37,7 +37,8 @@ exit 3
 SH
 chmod +x "$stub"/mandate-token "$stub"/gh "$stub"/git "$stub"/claude
 
-echo 'Session s1 prompt.' | "$root/bin/mandate" start zaofang/ready s1
+out=$(echo 'Session s1 prompt.' | "$root/bin/mandate" start zaofang/ready s1)
+code=$?
 calls=$(sed "s|$stub|STUB|g" "$stub/calls")
 check "clones as the App, ignoring other credential helpers" \
   "git -c credential.helper= -c credential.helper=!$root/bin/mandate token zaofang clone -q https://github.com/zaofang/ready STUB/work/s1/repo" \
@@ -48,9 +49,9 @@ check "claude runs unattended in the clone with the policy's turns" \
   "claude -p --dangerously-skip-permissions --max-turns 150 | s1 | unset | STUB/work/s1/repo
 Session s1 prompt." "$(grep -A1 '^claude' <<<"$calls")"
 check "gh in the session gets a fresh App token" "gh tok-zaofang api user" "$(tail -n1 <<<"$calls")"
-check "the log records start and exit" "start zaofang/ready s1
-end exit 3" "$(sed -E 's/ [0-9T:Z-]+ / /' "$stub/work/s1/log")"
-check "the clone is removed, the log kept" "log" "$(ls "$stub/work/s1")"
+check "prints start and end and exits with claude's code" "start zaofang/ready s1
+end exit 3|3" "$(sed -E 's/ [0-9T:Z-]+ / /' <<<"$out")|$code"
+check "the work directory is removed" "" "$(ls "$stub/work")"
 
 rm -rf "$stub"
 exit $((failures > 0))

@@ -3,6 +3,8 @@
 ## Unreleased
 
 ### Changed
+- Agents never open a PR through the BDFL's account, even in a session that runs as him: `agent-pr` opens it as the App, so he can approve it. `mandate status` prints `bdfl-pr #N` for an open BDFL-authored PR whose commits carry a `Session:` line.
+- Required checks run on `merge_group`, so a project can turn on the merge queue: `mandate-check` fails when one does not. The template's `mandate-check` runs in the queue against the queue's base commit; `mandate-gate` skips itself there (skipped reports success), as must any check that judges the PR rather than the code, such as a sign-off check.
 - G4 gates only what decides who can merge what: `.mandate/policy.yml`, `.mandate/version`, CODEOWNERS, rulesets, workflows and, in Mandate, the gate code. Files listed under the new policy key `instructions` (`CLAUDE.md`, `.mandate/` prompts and contract; in Mandate also `template/` prompts and `docs/spec/`) are Review: an independent reviewer session approves them, and its approve never passes Gate.
 - A commit's sessions are its `Session:` lines anywhere in the message, not only git trailers: a squash on `main` puts GitHub's `Co-authored-by:` in its own paragraph. `mandate-gate` reads them that way.
 - `mandate-gate` keeps a PR Auto when it only adds lines to a file under `oracles`; removing or changing a line, or deleting or moving the file, stays Review.
@@ -17,6 +19,8 @@
 - `mandate next` puts the session's own red or unmergeable PRs after `reverse` and `next` issues.
 
 ### Added
+- `mandate job <issue> [--limit] -- <command>`: runs a long job outside a session, labels the issue `job` and comments when it starts and when it ends (done or failed, exit code, log path), then removes `job` and `wip` so the next tick picks the issue up. `mandate next` skips `job` issues; `mandate status` prints `job-stalled #N` past the deadline.
+- `mandate tick` pauses the whole fleet when a session fails on a provider spend limit (`seat_org_spend_limit` and the like): it labels Mandate's control issue `spend-limit`, comments once mentioning the BDFL, releases the stopped session's claims with a `Handoff`, starts one probe session per tick while paused, and resumes when a session ends cleanly. Session output goes to `~/.config/mandate/logs/`.
 - Runner host: `runner/install.sh` and a systemd user timer; `mandate start` runs a session as the owner's App; `mandate token` mints and caches installation tokens.
 - `mandate` dispatcher and `mandate tier [pr]`.
 - `mandate status [repo...]`: whether agents may work (VISION status, `paused`, sessions left today), milestone progress, asks, `blocked` and `needs-env` issues.

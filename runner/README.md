@@ -10,7 +10,8 @@ Any Linux machine with systemd can host the runner ([workflow](../docs/spec/work
 | `~/.config/mandate/apps/<owner>.id` | The owner's App id |
 | `~/.config/mandate/apps/<owner>.pem` | The owner's App private key, the only secret on the host |
 | `~/.config/mandate/start` | Link to `bin/mandate-start` |
-| `~/.local/share/mandate/<session>/log` | Start time, end time and exit code of each session; the clone is deleted at the end |
+| `~/.config/mandate/logs/<session>.log` | Each session's output, start and end times and exit code, written by `mandate tick` |
+| `~/.local/share/mandate/<session>/` | The session's clone, deleted when it ends |
 
 `mandate token <owner>` mints installation tokens from the key and caches each one in `apps/.<owner>.token` until it has ten minutes left. Sessions get a fresh token for every `gh` call and every git fetch or push, because a session can outlive one token.
 
