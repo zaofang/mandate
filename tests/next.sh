@@ -60,6 +60,7 @@ cat >"$fix/issues.json" <<JSON
   {"number": 14, "title": "later", "labels": [{"name": "later"}]},
   {"number": 15, "title": "a PR", "labels": [{"name": "bug"}], "pull_request": {}},
   {"number": 16, "title": "env", "labels": [{"name": "needs-env"}, {"name": "bug"}]},
+  {"number": 18, "title": "long job", "labels": [{"name": "job"}, {"name": "bug"}]},
   {"number": 17, "title": "stuck PR", "labels": [], "pull_request": {}}
 ]
 JSON

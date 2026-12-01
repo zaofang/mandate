@@ -17,6 +17,7 @@
 - `mandate next` puts the session's own red or unmergeable PRs after `reverse` and `next` issues.
 
 ### Added
+- `mandate job <issue> [--limit] -- <command>`: runs a long job outside a session, labels the issue `job` and comments when it starts and when it ends (done or failed, exit code, log path), then removes `job` and `wip` so the next tick picks the issue up. `mandate next` skips `job` issues; `mandate status` prints `job-stalled #N` past the deadline.
 - `mandate` dispatcher and `mandate tier [pr]`.
 - `mandate status [repo...]`: whether agents may work (VISION status, `paused`, sessions left today), milestone progress, asks, `blocked` and `needs-env` issues.
 - `mandate block <issue> <reason> [--env]`.

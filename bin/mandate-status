@@ -42,6 +42,19 @@ ci_down() {
     --jq ".[] | select(.updated_at < \"$cutoff\") | \"\(.number) \(.head.sha)\"")
 }
 
+# Issues labeled job whose job is past its deadline with no finish comment: the job's host or wrapper died.
+jobs_stalled() {
+  local n title deadline now
+  now=$(jq -rn 'now | floor | todate')
+  while read -r n title; do
+    [[ -n $n ]] || continue
+    deadline=$(pages "repos/$1/issues/$n/comments?" \
+      '.[] | select(.body | startswith("Mandate job started")) | .body | capture("Deadline: (?<d>\\S+)").d' | tail -n1)
+    [[ -n $deadline && $deadline < $now ]] && echo "job-stalled #$n $title"
+  done < <(pages "repos/$1/issues?labels=job&state=open" '.[] | select(.pull_request | not) | "\(.number) \(.title)"')
+  return 0
+}
+
 report() {
   local r=$1 status policy bdfl budget concurrency used live why last since who reasons=()
   status=$(raw "$r" VISION.md | sed -n '2,/^---$/s/^status: *//p')
@@ -65,6 +78,7 @@ report() {
     [[ -n $(GITHUB_REPOSITORY=$r MANDATE_SESSION='' "$here/mandate-next" 2>/dev/null | sed -n 1p) ]]; then
     echo "stalled: work waits, last agent push ${since:-never}"
   fi
+  jobs_stalled "$r"
   if [[ -n $last ]]; then
     who=${last%% *}
     if [[ $who == *'[bot]' ]]; then echo "identity app"; elif [[ $who == "$bdfl" ]]; then echo "identity bdfl"; else echo "identity $who"; fi

@@ -31,7 +31,7 @@ pick() { # pick <max rank> [skip...]: number of the next workable issue, in the 
     | map(select(.pull_request | not)
         | [.labels[].name] as $ls
         | select(.number as $n | $skip | index($n) | not)
-        | select($ls - ["blocked", "needs-env", "gate", "control"] == $ls)
+        | select($ls - ["blocked", "needs-env", "gate", "control", "job"] == $ls)
         # A claim with no activity for the session timeout and no open PR belongs to a dead session.
         | select(($ls | index("wip") | not) or ((.updated_at // "9999") < $stale and (.number as $n | $held | index($n) | not)))
         | select(any(deps[]; . as $d | $open | index($d)) | not)
