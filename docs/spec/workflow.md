@@ -35,6 +35,15 @@ A provider limit outside Mandate (an organisation spend limit, an exhausted quot
 - While the label is on, each tick starts one session for the whole fleet as a probe and skips every other project.
 - The first session that exits cleanly removes the label and comments that the fleet resumed.
 
+## Long jobs
+
+Work that outlives a session (a calibration, a long benchmark) runs as a job on a machine that has what it needs: `mandate job <issue> [--limit <N>m|<N>h] -- <command>`, under the host's keep-awake tool if it sleeps.
+
+- At start it labels the issue `job` and comments `Mandate job started` with the command, host, log path and deadline (start plus the limit, default 24 hours). `mandate next` skips `job` issues.
+- When the command exits, on any exit code or signal, it comments `Mandate job done` or `Mandate job failed` with the exit code and log path, and removes `job` and `wip`.
+- The next tick returns the issue through `mandate next`; a fresh session reads the finish comment and takes the next step, which the issue names. No session stays alive to wait.
+- A `job` issue past its deadline is `job-stalled` in `mandate status`: its host or wrapper died.
+
 ## Queue
 
 GitHub issues are the only queue. `mandate next` orders it ([cli](cli.md#mandate-next)). No other document lists open work: no tracker issue with checkboxes, no queue in memory.
@@ -131,6 +140,7 @@ Agents never post commands.
 | `blocked` | No agent can proceed; comment names why | agents |
 | `needs-env` | Needs a machine, service or capability agents lack | agents |
 | `wip` | Claimed by a session | agents |
+| `job` | A long job runs for the issue outside a session | `mandate job` |
 | `later` | Out-of-scope discovery, for a future milestone | agents |
 | `reverse` | Reversal requested by the BDFL | `mandate-command` |
 | `parked` | Merged component with no call path yet | agents |
@@ -177,7 +187,7 @@ A design session in claude.ai ends with complete documents ([design-session](../
 | Milestone rolled | Comment on the control issue |
 | Weekly | Digest issue in the Mandate repository mentioning the BDFL |
 
-A project is **ci-down** when its last required-check run is older than its last push to a PR. **Stalled**: active, `mandate next` has an issue, and the last agent activity is older than 2 hours. Both are reported before anything else.
+A project is **ci-down** when its last required-check run is older than its last push to a PR. **Stalled**: active, `mandate next` has an issue, and the last agent activity is older than 2 hours; or a `job` issue past its deadline. Both are reported before anything else.
 
 `mandate digest` reports per project, in order:
 

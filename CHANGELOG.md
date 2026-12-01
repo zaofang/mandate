@@ -19,6 +19,7 @@
 - `mandate next` puts the session's own red or unmergeable PRs after `reverse` and `next` issues.
 
 ### Added
+- `mandate job <issue> [--limit] -- <command>`: runs a long job outside a session, labels the issue `job` and comments when it starts and when it ends (done or failed, exit code, log path), then removes `job` and `wip` so the next tick picks the issue up. `mandate next` skips `job` issues; `mandate status` prints `job-stalled #N` past the deadline.
 - `mandate tick` pauses the whole fleet when a session fails on a provider spend limit (`seat_org_spend_limit` and the like): it labels Mandate's control issue `spend-limit`, comments once mentioning the BDFL, releases the stopped session's claims with a `Handoff`, starts one probe session per tick while paused, and resumes when a session ends cleanly. Session output goes to `~/.config/mandate/logs/`.
 - `mandate` dispatcher and `mandate tier [pr]`.
 - `mandate status [repo...]`: whether agents may work (VISION status, `paused`, sessions left today), milestone progress, asks, `blocked` and `needs-env` issues.

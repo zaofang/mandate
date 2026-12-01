@@ -11,6 +11,7 @@ Output is plain text, one line per item, no banners or colour; success prints on
 | `mandate status [repo...]` | State, whether agents may work, budget left, ci-down, stalled, runner identity, agent PRs opened as the BDFL, active milestone progress, open asks, blocked and `needs-env` issues |
 | `mandate next [--claim]` | Next workable issue: number, title, body; `--claim` labels it `wip` and comments the session id |
 | `mandate next --review [--claim]` | Next PR waiting for a reviewer session: number, title, body; `--claim` comments the session id |
+| `mandate job <issue> [--limit <N>m\|<N>h] [--log <file>] -- <command>` | Run a long job for an issue outside a session ([workflow](workflow.md#long-jobs)); prints the log path; exits with the command's status |
 | `mandate tick [--start]` | One runner pass over every project ([workflow](workflow.md#runner)); prints one line per session or project, `review <repo> <pr> <session>`, `start <repo> <session>` or `skip <repo>: <reason>`, after `paused: spend limit` while the fleet is paused ([workflow](workflow.md#spend-limits)); `--start` pipes `.mandate/review.md` or `.mandate/session.md`, with the session id filled in, to `~/.config/mandate/start <repo> <session>`, which the runner host provides |
 | `mandate tier [pr]` | The tier `mandate-gate` computes for a PR and why (`mandate-gate --explain`) |
 | `mandate new <adr\|milestone> <title>` | Document from its template, numbered `NNNN` or `NNN`, on a new branch |
@@ -29,12 +30,13 @@ Per repository, `repo` and `status` lines, then the health lines, then the rest:
 
 - `ci-down #N <sha>`: the newest open PR last updated at least 10 minutes ago that still merges has no required check run on its head. Required checks are read from the default branch's rules.
 - `stalled`: status `active`, `mandate next` has an issue, no claim comment and no agent-branch push in the last two hours.
+- `job-stalled #N <title>`: an open `job` issue whose newest `Mandate job started` deadline has passed.
 - `identity app|bdfl|<login>`: who made the newest agent-branch push, read from that push's workflow run. `bdfl` means a degraded runner.
 - `bdfl-pr #N <title>`: an open PR authored by the BDFL's account whose commits carry a `Session:` line. An agent opened it as him, so he cannot approve it; close it and push the branch again for `agent-pr`.
 
 ## `mandate next`
 
-Picks from the active milestone and from `reverse`, `next`, `handoff` and `bug` issues, skipping issues labeled `blocked`, `needs-env` or `gate`, issues labeled `wip` unless the claim is stale, and issues whose `Depends on #N` targets are open. A claim is stale when the issue has had no activity for the session timeout, two hours, and no open PR says `Closes #N`: its session died without a `Handoff`, so the issue is workable again and `--claim` claims it afresh. Order:
+Picks from the active milestone and from `reverse`, `next`, `handoff` and `bug` issues, skipping issues labeled `blocked`, `needs-env`, `gate` or `job`, issues labeled `wip` unless the claim is stale, and issues whose `Depends on #N` targets are open. A claim is stale when the issue has had no activity for the session timeout, two hours, and no open PR says `Closes #N`: its session died without a `Handoff`, so the issue is workable again and `--claim` claims it afresh. Order:
 
 1. `reverse` issues, then `next` issues;
 2. the session's own open PR with failing checks or requested changes, then its asks that are no longer mergeable;

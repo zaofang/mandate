@@ -1,0 +1,58 @@
+#!/usr/bin/env bash
+# mandate job <issue> [--limit <N>m|<N>h] [--log <file>] -- <command...>: run a long job for an issue outside a session.
+# Labels the issue job and comments when it starts; when the command exits, comments done or failed with the exit
+# code and log path and removes job and wip, so the runner's next tick takes the issue up again.
+set -euo pipefail
+
+usage() { echo "usage: mandate job <issue> [--limit <N>m|<N>h] [--log <file>] -- <command...>" >&2; exit 1; }
+(($# >= 3)) || usage
+n=${1#\#}
+shift
+limit=24h log=
+while (($#)) && [[ $1 != -- ]]; do
+  case $1 in
+    --limit) limit=${2:-} ;;
+    --log) log=${2:-} ;;
+    *) usage ;;
+  esac
+  shift 2 || usage
+done
+[[ ${1:-} == -- ]] && shift
+(($#)) || usage
+case $limit in
+  *h) secs=$((${limit%h} * 3600)) ;;
+  *m) secs=$((${limit%m} * 60)) ;;
+  *) usage ;;
+esac
+
+repo=$("$(dirname "$(readlink -f "$0")")/mandate-repo")
+if [[ -z $log ]]; then
+  mkdir -p "${MANDATE_LOG_DIR:-$HOME/mandate-logs}"
+  log=${MANDATE_LOG_DIR:-$HOME/mandate-logs}/${repo//\//_}-$n-$(date -u +%Y%m%dT%H%M%SZ).log
+fi
+
+comment() { gh api -X POST "repos/$repo/issues/$n/comments" -f body="$1" >/dev/null; }
+
+gh api -X POST "repos/$repo/issues/$n/labels" -f "labels[]=job" >/dev/null
+comment "Mandate job started
+Command: $*
+Host: $(hostname)
+Log: $log
+Deadline: $(jq -rn --argjson s "$secs" 'now + $s | floor | todate')"
+echo "$log"
+
+"$@" >>"$log" 2>&1 &
+child=$!
+trap 'kill -TERM "$child" 2>/dev/null' INT TERM HUP
+rc=0
+wait "$child" || rc=$?
+# A trapped signal ends the first wait early; wait for the child itself.
+if kill -0 "$child" 2>/dev/null; then rc=0; wait "$child" || rc=$?; fi
+
+outcome=failed
+((rc != 0)) || outcome='done'
+comment "Mandate job $outcome
+Exit: $rc
+Log: $log"
+for l in job wip; do gh api -X DELETE "repos/$repo/issues/$n/labels/$l" >/dev/null 2>&1 || true; done
+exit "$rc"
