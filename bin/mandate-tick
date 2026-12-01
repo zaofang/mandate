@@ -10,11 +10,75 @@ mandate=$(dirname "$(readlink -f "$0")")/mandate
 # An owner with an App key in $conf/apps is read as its App; others with gh's own login.
 login=${GH_TOKEN:-}
 as() { if [[ -f $conf/apps/$1.pem ]]; then "$mandate" token "$1"; else printf %s "$login"; fi; }
+
+# Mandate's own repository: its control issue carries the fleet-wide spend-limit pause; it is read and written as its owner.
+framework=${MANDATE_FRAMEWORK:-zaofang/mandate}
+# Provider errors that stop every session at once: an organisation spend limit or an exhausted quota.
+signatures='seat_org_spend_limit|spend[ _-]?limit|usage limit|insufficient_quota|quota exceeded|credit balance is too low'
+[[ -f $conf/spend-signatures ]] && signatures=$(paste -sd'|' "$conf/spend-signatures")
+
 newid() { od -An -tx1 -N16 /dev/urandom | tr -d ' \n'; }
-launch() { # launch <repo> <session> <prompt file in .mandate/>
-  gh api -H 'Accept: application/vnd.github.raw' "repos/$1/contents/.mandate/$3" | sed "s/\$MANDATE_SESSION/$2/g" |
-    MANDATE_SESSION=$2 nohup "$conf/start" "$1" "$2" >/dev/null 2>&1 &
+now() { jq -rn 'now | floor | todate'; }
+control() { # "<number> <true|false>": Mandate's control issue and whether it holds the spend-limit pause
+  GH_TOKEN=$(as "${framework%%/*}") gh api "repos/$framework/issues?labels=control&state=open" --jq '.[0] | "\(.number) \(any(.labels[]; .name == "spend-limit"))"'
 }
+comment() { GH_TOKEN=$(as "${1%%/*}") gh api -X POST "repos/$1/issues/$2/comments" -f body="$3" >/dev/null; }
+
+# A session ended: a failed session whose output ends in a spend-limit error pauses the fleet once and releases its claims; a clean end lifts the pause.
+exited() { # exited <repo> <session> <exit code> <log>
+  local n paused err bdfl
+  read -r n paused < <(control) || return 0
+  # Only a failed session's last lines count: a session may print these words while working.
+  if (($3 != 0)) && err=$(tail -n 20 "$4" | grep -Eoi -m1 "$signatures"); then
+    # One comment per pause, however many sessions fail at once.
+    find "$conf/spend.lock" -maxdepth 0 -mmin +10 -exec rmdir {} \; 2>/dev/null || true
+    if mkdir "$conf/spend.lock" 2>/dev/null; then
+      read -r n paused < <(control) || true
+      if [[ $paused != true ]]; then
+        bdfl=$(GH_TOKEN=$(as "${framework%%/*}") gh api -H 'Accept: application/vnd.github.raw' "repos/$framework/contents/.mandate/policy.yml" | sed -n 's/^bdfl: *//p')
+        GH_TOKEN=$(as "${framework%%/*}") gh api -X POST "repos/$framework/issues/$n/labels" -f 'labels[]=spend-limit' >/dev/null
+        comment "$framework" "$n" "@$bdfl Mandate paused: a session hit a provider spend limit.
+Error: $err
+At: $(now)
+Session: $2 on $1
+The runner starts one session per tick and resumes every project when one ends cleanly."
+      fi
+      rmdir "$conf/spend.lock"
+    fi
+    release "$1" "$2"
+  elif [[ $paused == true ]] && (($3 == 0)); then
+    GH_TOKEN=$(as "${framework%%/*}") gh api -X DELETE "repos/$framework/issues/$n/labels/spend-limit" >/dev/null 2>&1 || true
+    comment "$framework" "$n" "Mandate resumed: session $2 on $1 ended cleanly at $(now)."
+  fi
+}
+
+release() { # release <repo> <session>: hand back the issues this session claimed and left wip
+  local n
+  for n in $(gh api "repos/$1/issues?labels=wip&state=open&per_page=100" --jq '.[] | select(.pull_request | not) | .number'); do
+    gh api "repos/$1/issues/$n/comments?per_page=100" --jq '[.[] | select(.body | startswith("Mandate claim"))] | last | .body // ""' |
+      grep -qx "Session: $2" || continue
+    comment "$1" "$n" "Handoff
+Session $2 stopped on a provider spend limit before finishing; the runner released its claim. The next session starts from the issue and any open PR."
+    gh api -X DELETE "repos/$1/issues/$n/labels/wip" >/dev/null 2>&1 || true
+  done
+}
+
+launch() { # launch <repo> <session> <prompt file in .mandate/>
+  mkdir -p "$conf/logs"
+  (
+    trap '' HUP
+    rc=0
+    gh api -H 'Accept: application/vnd.github.raw' "repos/$1/contents/.mandate/$3" | sed "s/\$MANDATE_SESSION/$2/g" |
+      MANDATE_SESSION=$2 "$conf/start" "$1" "$2" >"$conf/logs/$2.log" 2>&1 || rc=$?
+    exited "$1" "$2" "$rc" "$conf/logs/$2.log"
+  ) </dev/null >/dev/null 2>&1 &
+}
+
+# Paused on a spend limit: one session for the whole fleet this tick, as a probe.
+spend=
+read -r _ paused < <(control) || true
+if [[ ${paused:-} == true ]]; then spend=1; echo "paused: spend limit"; fi
+probed=
 
 grep -v '^#' "$conf/owners" | while read -r owner; do
   [[ -n $owner ]] || continue
@@ -26,6 +90,7 @@ done | sort -u | while read -r r; do
   s=$("$mandate" status "$r")
   why=$(sed -n 's/^work no: //p' <<<"$s")
   if [[ -n $why ]]; then echo "skip $r: $why"; continue; fi
+  if [[ -n $probed ]]; then echo "skip $r: spend limit"; continue; fi
   read -r live concurrency < <(sed -nE 's|^live ([0-9]+)/([0-9]+) .*|\1 \2|p' <<<"$s")
   if ((live >= concurrency)); then echo "skip $r: $live/$concurrency sessions live"; continue; fi
   # A PR waiting for review goes first: it holds finished work.
@@ -34,6 +99,8 @@ done | sort -u | while read -r r; do
     id=$(newid)
     echo "review $r $pr $id"
     [[ -z $start ]] || launch "$r" "$id" review.md
+    probed=$spend
+    if [[ -n $probed ]]; then continue; fi
     live=$((live + 1))
     if ((live >= concurrency)); then continue; fi
   fi
@@ -41,4 +108,5 @@ done | sort -u | while read -r r; do
   id=$(newid)
   echo "start $r $id"
   [[ -z $start ]] || launch "$r" "$id" session.md
+  probed=$spend
 done

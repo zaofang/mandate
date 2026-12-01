@@ -84,8 +84,9 @@ if [[ -f .mandate/version && -f .mandate/agents.md ]]; then
   [[ -z $pinned || $(cat .mandate/agents.md) == "$pinned" ]] || fail ".mandate/agents.md differs from the pinned version; run mandate sync"
 fi
 
-# Every required check names a job that runs on every pull_request, unfiltered, and is the only job that could
-# report that name: GitHub matches a required check by name and app alone, so a second job could stand in for it.
+# Every required check names a job that runs on every pull_request, unfiltered, and on merge_group, and is the only
+# job that could report that name: GitHub matches a required check by name and app alone, so a second job could
+# stand in for it, and a check that never reports on merge_group holds every queued PR.
 workflows=$(for w in .github/workflows/*.yml .github/workflows/*.yaml; do
   if [[ -e $w ]]; then yq -o=json '.' "$w" | jq -c --arg file "$w" '{file: $file, name, on, jobs: (.jobs // {})}'; fi
 done | jq -s '.')
@@ -96,10 +97,14 @@ jobs=$(jq -r '
            else has("pull_request") and ((.pull_request // {}) | (has("paths") or has("paths-ignore") or has("branches") or has("branches-ignore")) | not)
            end))
   | .jobs | to_entries[] | .value.name // .key' <<<"$workflows")
+queued=$(jq -r '
+  .[] | select(.on | if type == "string" then . == "merge_group" elif type == "array" then index("merge_group") != null else has("merge_group") end)
+  | .jobs | to_entries[] | .value.name // .key' <<<"$workflows")
 for r in .github/rulesets/*.json; do
   [[ -e $r ]] || break
   for ctx in $(jq -r '.rules[] | select(.type == "required_status_checks") | .parameters.required_status_checks[].context' "$r"); do
     grep -qxF "$ctx" <<<"$jobs" || fail "$r: required check $ctx is not a job run on every pull_request"
+    grep -qxF "$ctx" <<<"$queued" || fail "$r: required check $ctx does not run on merge_group, so a merge queue would wait for it forever"
     # A name with an expression could be $ctx unless some literal part of it is not in $ctx.
     reporters=$(jq -r --arg c "$ctx" '
       .[] | .file as $f | .jobs | to_entries[] | (.value.name // .key | tostring) as $n
