@@ -7,6 +7,9 @@ start=
 conf=${MANDATE_CONFIG:-$HOME/.config/mandate}
 mandate=$(dirname "$(readlink -f "$0")")/mandate
 
+# An owner with an App key in $conf/apps is read as its App; others with gh's own login.
+login=${GH_TOKEN:-}
+as() { if [[ -f $conf/apps/$1.pem ]]; then "$mandate" token "$1"; else printf %s "$login"; fi; }
 newid() { od -An -tx1 -N16 /dev/urandom | tr -d ' \n'; }
 launch() { # launch <repo> <session> <prompt file in .mandate/>
   gh api -H 'Accept: application/vnd.github.raw' "repos/$1/contents/.mandate/$3" | sed "s/\$MANDATE_SESSION/$2/g" |
@@ -14,8 +17,12 @@ launch() { # launch <repo> <session> <prompt file in .mandate/>
 }
 
 grep -v '^#' "$conf/owners" | while read -r owner; do
-  [[ -z $owner ]] || gh api -X GET search/repositories -f q="topic:mandate user:$owner archived:false" --jq '.items[].full_name'
+  [[ -n $owner ]] || continue
+  tok=$(as "$owner") || { echo "skip $owner: no App token" >&2; continue; }
+  GH_TOKEN=$tok gh api -X GET search/repositories -f q="topic:mandate user:$owner archived:false" --jq '.items[].full_name'
 done | sort -u | while read -r r; do
+  GH_TOKEN=$(as "${r%%/*}") || { echo "skip $r: no App token"; continue; }
+  export GH_TOKEN
   s=$("$mandate" status "$r")
   why=$(sed -n 's/^work no: //p' <<<"$s")
   if [[ -n $why ]]; then echo "skip $r: $why"; continue; fi

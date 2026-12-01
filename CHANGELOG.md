@@ -17,6 +17,7 @@
 - `mandate next` puts the session's own red or unmergeable PRs after `reverse` and `next` issues.
 
 ### Added
+- Runner host: `runner/install.sh` and a systemd user timer; `mandate start` runs a session as the owner's App; `mandate token` mints and caches installation tokens.
 - `mandate` dispatcher and `mandate tier [pr]`.
 - `mandate status [repo...]`: whether agents may work (VISION status, `paused`, sessions left today), milestone progress, asks, `blocked` and `needs-env` issues.
 - `mandate block <issue> <reason> [--env]`.

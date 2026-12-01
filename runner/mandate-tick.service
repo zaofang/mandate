@@ -1,0 +1,11 @@
+[Unit]
+Description=Mandate runner tick
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=PATH=@PATH@
+ExecStart=%h/.local/bin/mandate tick --start
+# Sessions outlive the tick that started them.
+KillMode=process
