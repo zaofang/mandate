@@ -26,4 +26,6 @@ jobs:
         run: |
           [ -n "$(gh pr list -R "$REPO" --head "$BRANCH" --json number --jq '.[].number')" ] && exit 0
           title=$(gh api "repos/$REPO/commits/$SHA" --jq '.commit.message | split("\n")[0]')
-          gh pr create -R "$REPO" --head "$BRANCH" --base main --title "$title" --body "Opened by agent-pr for \`$BRANCH\`."
+          bdfl=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$REPO/contents/.mandate/policy.yml" | sed -n 's/^bdfl: *//p')
+          gh pr create -R "$REPO" --head "$BRANCH" --base main --title "$title" --body "Opened by agent-pr for \`$BRANCH\`." \
+            --assignee "$bdfl" --reviewer "$bdfl"

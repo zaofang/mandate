@@ -20,7 +20,7 @@ Secrets that can pass a gate (the tag-bypass key used by `release.yml`) live in 
 
 ## Agent PRs
 
-Agents push branches; they never open PRs or submit reviews. The `agent-pr` workflow opens a PR as the App for every push to `agent/**` or `claude/**` if none is open, so every agent PR is authored by `<app>[bot]` and the BDFL can approve it ([ADR-0015](../adr/0015-agent-prs-opened-by-app.md)).
+Agents push branches; they never open PRs or submit reviews. The `agent-pr` workflow opens a PR as the App for every push to `agent/**` or `claude/**` if none is open, so every agent PR is authored by `<app>[bot]` and the BDFL can approve it; it assigns each PR to the BDFL and requests his review, so it appears in his own pull request views ([ADR-0015](../adr/0015-agent-prs-opened-by-app.md)).
 
 A `push` runs the pushed branch's copy of a workflow, so no workflow triggered by `push` reads a secret. The push runs `agent-push`, which holds none; its completion triggers `agent-pr` through `workflow_run`, which always runs the default branch's copy. The App key is a secret of the `agent-pr` environment, whose deployment branches are the default branch only.
 
