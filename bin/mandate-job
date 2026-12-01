@@ -49,7 +49,8 @@ wait "$child" || rc=$?
 # A trapped signal ends the first wait early; wait for the child itself.
 if kill -0 "$child" 2>/dev/null; then rc=0; wait "$child" || rc=$?; fi
 
-if ((rc == 0)); then outcome=done; else outcome=failed; fi
+outcome=failed
+((rc != 0)) || outcome='done'
 comment "Mandate job $outcome
 Exit: $rc
 Log: $log"
