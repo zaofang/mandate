@@ -1,5 +1,7 @@
 name: mandate-check
-on: pull_request
+on:
+  pull_request:
+  merge_group:
 jobs:
   mandate-check:
     runs-on: ubuntu-latest
@@ -7,6 +9,9 @@ jobs:
       - uses: actions/checkout@v4
         with:
           fetch-depth: 0
-      - run: |
+      # In the merge queue there is no PR base ref; compare against the queue's base commit.
+      - env:
+          BASE: ${{ github.event_name == 'merge_group' && github.event.merge_group.base_sha || format('origin/{0}', github.base_ref) }}
+        run: |
           curl -fsSL "https://raw.githubusercontent.com/zaofang/mandate/v$(cat .mandate/version)/bin/mandate-check" -o "$RUNNER_TEMP/mandate-check"
-          bash "$RUNNER_TEMP/mandate-check" "origin/$GITHUB_BASE_REF"
+          bash "$RUNNER_TEMP/mandate-check" "$BASE"
