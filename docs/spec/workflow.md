@@ -26,6 +26,15 @@ The runner holds no state. Live sessions are counted from claim comments younger
 
 A session works issues until `mandate next` is empty, its turn limit is reached, or its context is spent ([agents](agents.md)), then ends. The next tick starts a fresh one.
 
+### Spend limits
+
+A provider limit outside Mandate (an organisation spend limit, an exhausted quota) stops every project at once. The runner keeps each session's output in `~/.config/mandate/logs/<session>.log`.
+
+- A session that exits non-zero with a spend-limit error in its last 20 lines pauses the fleet: the runner labels Mandate's control issue `spend-limit` and comments once, mentioning the BDFL, with the error, the time and the session. Signatures are built in; `~/.config/mandate/spend-signatures` (one extended regex per line) replaces them.
+- It releases that session's claims: each `wip` issue whose newest claim is the session's gets a `Handoff` comment and loses `wip`.
+- While the label is on, each tick starts one session for the whole fleet as a probe and skips every other project.
+- The first session that exits cleanly removes the label and comments that the fleet resumed.
+
 ## Queue
 
 GitHub issues are the only queue. `mandate next` orders it ([cli](cli.md#mandate-next)). No other document lists open work: no tracker issue with checkboxes, no queue in memory.
@@ -130,6 +139,7 @@ Agents never post commands.
 | `handoff` | Issue carrying a design-session document | BDFL |
 | `paused` | Control issue: project paused | `mandate-command` |
 | `control` | The project's control issue, one per project | `mandate init` |
+| `spend-limit` | Mandate's control issue: fleet paused on a provider spend limit | runner |
 | `next` | Issue the BDFL asked for with `/next` | `mandate-command` |
 | `digest` | Framework repo only: weekly digest | runner |
 
