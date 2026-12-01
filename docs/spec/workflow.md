@@ -20,7 +20,7 @@ The runner is a scheduled process in infra ([ADR-0019](../adr/0019-runner-heartb
 4. If `mandate next --review` returns a PR, start a reviewer session with the prompt in `.mandate/review.md`; it counts against `concurrency` and the budget like any session.
 5. If it still runs fewer than `concurrency` and `mandate next` returns an issue, start a session with the prompt in `.mandate/session.md`.
 
-Every session is authenticated as the owner's App, never as the BDFL.
+Every session is authenticated as the owner's App, never as the BDFL. [`runner/`](../../runner/README.md) sets up any Linux host with systemd as the runner.
 
 The runner holds no state. Live sessions are counted from claim comments younger than the session timeout, two hours. Sessions spent today are counted from claim comments; at `sessions_per_day` the project is out of budget until the next day.
 

@@ -7,6 +7,9 @@ start=
 conf=${MANDATE_CONFIG:-$HOME/.config/mandate}
 mandate=$(dirname "$(readlink -f "$0")")/mandate
 
+# An owner with an App key in $conf/apps is read as its App; others with gh's own login.
+login=${GH_TOKEN:-}
+as() { if [[ -f $conf/apps/$1.pem ]]; then "$mandate" token "$1"; else printf %s "$login"; fi; }
 # Mandate's own repository: its control issue carries the fleet-wide spend-limit pause.
 framework=${MANDATE_FRAMEWORK:-zaofang/mandate}
 # Provider errors that stop every session at once: an organisation spend limit or an exhausted quota.
@@ -16,9 +19,9 @@ signatures='seat_org_spend_limit|spend[ _-]?limit|usage limit|insufficient_quota
 newid() { od -An -tx1 -N16 /dev/urandom | tr -d ' \n'; }
 now() { jq -rn 'now | floor | todate'; }
 control() { # "<number> <true|false>": Mandate's control issue and whether it holds the spend-limit pause
-  gh api "repos/$framework/issues?labels=control&state=open" --jq '.[0] | "\(.number) \(any(.labels[]; .name == "spend-limit"))"'
+  GH_TOKEN=$(as "${framework%%/*}") gh api "repos/$framework/issues?labels=control&state=open" --jq '.[0] | "\(.number) \(any(.labels[]; .name == "spend-limit"))"'
 }
-comment() { gh api -X POST "repos/$1/issues/$2/comments" -f body="$3" >/dev/null; }
+comment() { GH_TOKEN=$(as "${1%%/*}") gh api -X POST "repos/$1/issues/$2/comments" -f body="$3" >/dev/null; }
 
 # A session ended: a failed session whose output ends in a spend-limit error pauses the fleet once and releases its claims; a clean end lifts the pause.
 exited() { # exited <repo> <session> <exit code> <log>
@@ -31,8 +34,8 @@ exited() { # exited <repo> <session> <exit code> <log>
     if mkdir "$conf/spend.lock" 2>/dev/null; then
       read -r n paused < <(control) || true
       if [[ $paused != true ]]; then
-        bdfl=$(gh api -H 'Accept: application/vnd.github.raw' "repos/$framework/contents/.mandate/policy.yml" | sed -n 's/^bdfl: *//p')
-        gh api -X POST "repos/$framework/issues/$n/labels" -f 'labels[]=spend-limit' >/dev/null
+        bdfl=$(GH_TOKEN=$(as "${framework%%/*}") gh api -H 'Accept: application/vnd.github.raw' "repos/$framework/contents/.mandate/policy.yml" | sed -n 's/^bdfl: *//p')
+        GH_TOKEN=$(as "${framework%%/*}") gh api -X POST "repos/$framework/issues/$n/labels" -f 'labels[]=spend-limit' >/dev/null
         comment "$framework" "$n" "@$bdfl Mandate paused: a session hit a provider spend limit.
 Error: $err
 At: $(now)
@@ -43,7 +46,7 @@ The runner starts one session per tick and resumes every project when one ends c
     fi
     release "$1" "$2"
   elif [[ $paused == true ]] && (($3 == 0)); then
-    gh api -X DELETE "repos/$framework/issues/$n/labels/spend-limit" >/dev/null 2>&1 || true
+    GH_TOKEN=$(as "${framework%%/*}") gh api -X DELETE "repos/$framework/issues/$n/labels/spend-limit" >/dev/null 2>&1 || true
     comment "$framework" "$n" "Mandate resumed: session $2 on $1 ended cleanly at $(now)."
   fi
 }
@@ -77,8 +80,12 @@ if [[ ${paused:-} == true ]]; then spend=1; echo "paused: spend limit"; fi
 probed=
 
 grep -v '^#' "$conf/owners" | while read -r owner; do
-  [[ -z $owner ]] || gh api -X GET search/repositories -f q="topic:mandate user:$owner archived:false" --jq '.items[].full_name'
+  [[ -n $owner ]] || continue
+  tok=$(as "$owner") || { echo "skip $owner: no App token" >&2; continue; }
+  GH_TOKEN=$tok gh api -X GET search/repositories -f q="topic:mandate user:$owner archived:false" --jq '.items[].full_name'
 done | sort -u | while read -r r; do
+  GH_TOKEN=$(as "${r%%/*}") || { echo "skip $r: no App token"; continue; }
+  export GH_TOKEN
   s=$("$mandate" status "$r")
   why=$(sed -n 's/^work no: //p' <<<"$s")
   if [[ -n $why ]]; then echo "skip $r: $why"; continue; fi

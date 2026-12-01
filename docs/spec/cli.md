@@ -13,6 +13,8 @@ Output is plain text, one line per item, no banners or colour; success prints on
 | `mandate next --review [--claim]` | Next PR waiting for a reviewer session: number, title, body; `--claim` comments the session id |
 | `mandate job <issue> [--limit <N>m\|<N>h] [--log <file>] -- <command>` | Run a long job for an issue outside a session ([workflow](workflow.md#long-jobs)); prints the log path; exits with the command's status |
 | `mandate tick [--start]` | One runner pass over every project ([workflow](workflow.md#runner)); prints one line per session or project, `review <repo> <pr> <session>`, `start <repo> <session>` or `skip <repo>: <reason>`, after `paused: spend limit` while the fleet is paused ([workflow](workflow.md#spend-limits)); `--start` pipes `.mandate/review.md` or `.mandate/session.md`, with the session id filled in, to `~/.config/mandate/start <repo> <session>`, which the runner host provides |
+| `mandate start <repo> <session>` | Runner host's start hook: runs one Claude Code session on a fresh clone as the owner's App, prompt on stdin ([runner](../../runner/README.md)) |
+| `mandate token <owner> [slug]` | Installation token for the owner's App from `~/.config/mandate/apps/<owner>.{id,pem}`; `get` makes it a git credential helper |
 | `mandate tier [pr]` | The tier `mandate-gate` computes for a PR and why (`mandate-gate --explain`) |
 | `mandate new <adr\|milestone> <title>` | Document from its template, numbered `NNNN` or `NNN`, on a new branch |
 | `mandate number` | Replace `NNNN`/`NNN` placeholders with the next free numbers; run as the final commit after merging main |

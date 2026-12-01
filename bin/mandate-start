@@ -1,0 +1,39 @@
+#!/usr/bin/env bash
+# mandate start <repo> <session>: the runner host's start hook. Runs one unattended Claude Code
+# session on a fresh clone, as the owner's App, with the prompt read from stdin.
+# Install as ~/.config/mandate/start; mandate tick --start calls it, logs its output and reads its exit code.
+set -euo pipefail
+
+repo=${1:?usage: mandate start <repo> <session>}
+session=${2:?usage: mandate start <repo> <session>}
+owner=${repo%%/*}
+bin=$(dirname "$(readlink -f "$0")")
+dir=${MANDATE_WORK:-$HOME/.local/share/mandate}/$session
+mkdir -p "$dir/bin"
+prompt=$(cat)
+
+# Installation tokens last an hour and a session up to two, so gh and git mint one per use.
+real_gh=$(command -v gh)
+# shellcheck disable=SC2016 # the shim expands GH_TOKEN when it runs
+printf '#!/usr/bin/env bash\nGH_TOKEN=$(%q token %q) exec %q "$@"\n' "$bin/mandate" "$owner" "$real_gh" >"$dir/bin/gh"
+chmod +x "$dir/bin/gh"
+helper="!$bin/mandate token $owner"
+export PATH=$dir/bin:$PATH:$bin MANDATE_SESSION=$session
+unset GH_TOKEN GITHUB_TOKEN
+
+slug=$("$bin/mandate" token "$owner" slug)
+uid=$(gh api "users/$slug%5Bbot%5D" --jq .id)
+git -c credential.helper= -c credential.helper="$helper" clone -q "https://github.com/$repo" "$dir/repo"
+cd "$dir/repo"
+git config credential.helper ''
+git config --add credential.helper "$helper"
+git config user.name "${slug}[bot]"
+git config user.email "$uid+${slug}[bot]@users.noreply.github.com"
+
+turns=$(sed -n 's/^  turns_per_session: *\([0-9]*\).*/\1/p' .mandate/policy.yml)
+echo "start $(date -u +%FT%TZ) $repo $session"
+code=0
+${MANDATE_CLAUDE:-claude} -p --dangerously-skip-permissions --max-turns "${turns:-200}" <<<"$prompt" || code=$?
+echo "end $(date -u +%FT%TZ) exit $code"
+cd / && rm -rf "$dir"
+exit "$code"

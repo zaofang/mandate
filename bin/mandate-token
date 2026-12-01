@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+# mandate token <owner> [slug|get|store|erase]: an installation token for the owner's App.
+# Reads the App id and key from ~/.config/mandate/apps/<owner>.id and <owner>.pem.
+# `slug` prints the App's slug; get/store/erase make this a git credential helper.
+set -euo pipefail
+
+owner=${1:?usage: mandate token <owner> [slug|get|store|erase]}
+apps=${MANDATE_CONFIG:-$HOME/.config/mandate}/apps
+api=${GITHUB_API_URL:-https://api.github.com}
+cache=$apps/.$owner.token
+case ${2:-} in store | erase) exit 0 ;; esac
+
+b64() { openssl base64 -A | tr '+/' '-_' | tr -d '='; }
+call() { # call <method> <path> <jwt>
+  curl -fsS -X "$1" -H "Authorization: Bearer $3" -H 'Accept: application/vnd.github+json' "$api$2"
+}
+
+# The cache line is "<expiry epoch> <token> <slug>"; reuse a token with ten minutes left.
+now=$(date +%s)
+read -r exp tok slug 2>/dev/null <"$cache" || exp=0
+if ((exp - now < 600)); then
+  [[ -f $apps/$owner.pem && -f $apps/$owner.id ]] || { echo "mandate token: no App key for $owner in $apps" >&2; exit 1; }
+  head=$(printf '{"alg":"RS256","typ":"JWT"}' | b64)
+  body=$(printf '{"iat":%d,"exp":%d,"iss":"%s"}' $((now - 60)) $((now + 540)) "$(tr -d '[:space:]' <"$apps/$owner.id")" | b64)
+  sig=$(printf '%s.%s' "$head" "$body" | openssl dgst -sha256 -sign "$apps/$owner.pem" -binary | b64)
+  jwt=$head.$body.$sig
+  read -r id slug < <(call GET '/app/installations?per_page=100' "$jwt" |
+    jq -r --arg o "$owner" '.[] | select(.account.login | ascii_downcase == ($o | ascii_downcase)) | "\(.id) \(.app_slug)"') || true
+  [[ -n ${id:-} ]] || { echo "mandate token: the App is not installed on $owner" >&2; exit 1; }
+  read -r tok exp < <(call POST "/app/installations/$id/access_tokens" "$jwt" | jq -r '"\(.token) \(.expires_at | fromdateiso8601)"')
+  (umask 077 && echo "$exp $tok $slug" >"$cache")
+fi
+
+case ${2:-} in
+  slug) echo "$slug" ;;
+  get) printf 'username=x-access-token\npassword=%s\n' "$tok" ;;
+  *) echo "$tok" ;;
+esac

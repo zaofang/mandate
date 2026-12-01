@@ -65,6 +65,27 @@ rm -f "$stub"/started-*
 for _ in 1 2 3 4 5 6 7 8 9 10; do [[ -s $stub/started-zaofang_full ]] && break; sleep 0.2; done
 check "a reviewer gets the review prompt" "Review as" "$(sed -n 2p "$stub/started-zaofang_full" | cut -d' ' -f1,2)"
 
+mkdir "$stub/apps"
+: >"$stub/apps/zaofang.pem"
+cat >"$stub/mandate-token" <<'SH'
+#!/usr/bin/env bash
+echo "tok-$1"
+SH
+for c in gh mandate-status; do
+  mv "$stub/$c" "$stub/$c.base"
+  cat >"$stub/$c" <<'SH'
+#!/usr/bin/env bash
+echo "${0##*/} ${GH_TOKEN:-none} $*" >>"$MANDATE_CONFIG/as"
+exec "$0.base" "$@"
+SH
+done
+chmod +x "$stub"/mandate-token "$stub"/gh "$stub"/mandate-status
+GH_TOKEN=login "$root/bin/mandate" tick >/dev/null
+check "an owner with an App key is searched as its App" "gh tok-zaofang
+gh login" "$(sed -n 's/^\(gh [^ ]*\) .*search.*/\1/p' "$stub/as")"
+check "and its projects are read as its App" "mandate-status login animal-spirits/ready
+mandate-status tok-zaofang zaofang/ready" "$(grep -E '^mandate-status .* [a-z-]+/ready$' "$stub/as")"
+
 # Spend limit. Mandate's control issue is #1; gh keeps its spend-limit label in $stub/spend and logs every call.
 cat >"$stub/gh" <<'SH'
 #!/usr/bin/env bash
