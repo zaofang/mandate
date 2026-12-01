@@ -8,7 +8,7 @@ Output is plain text, one line per item, no banners or colour; success prints on
 |---|---|
 | `mandate init <profile>` | Scaffold from the template, replacing `@BDFL` and the App id; create labels, rulesets, the squash message setting (PR commit messages), the control issue, topic `mandate`; run the canary; status inception |
 | `mandate sync [--upgrade]` | Reapply template-managed files, labels and rulesets at the pinned version; `--upgrade` opens a G4 PR bumping `.mandate/version` |
-| `mandate status [repo...]` | State, whether agents may work, budget left, ci-down, stalled, runner identity, active milestone progress, open asks, blocked and `needs-env` issues |
+| `mandate status [repo...]` | State, whether agents may work, budget left, ci-down, stalled, runner identity, agent PRs opened as the BDFL, active milestone progress, open asks, blocked and `needs-env` issues |
 | `mandate next [--claim]` | Next workable issue: number, title, body; `--claim` labels it `wip` and comments the session id |
 | `mandate next --review [--claim]` | Next PR waiting for a reviewer session: number, title, body; `--claim` comments the session id |
 | `mandate job <issue> [--limit <N>m\|<N>h] [--log <file>] -- <command>` | Run a long job for an issue outside a session ([workflow](workflow.md#long-jobs)); prints the log path; exits with the command's status |
@@ -32,6 +32,7 @@ Per repository, `repo` and `status` lines, then the health lines, then the rest:
 - `stalled`: status `active`, `mandate next` has an issue, no claim comment and no agent-branch push in the last two hours.
 - `job-stalled #N <title>`: an open `job` issue whose newest `Mandate job started` deadline has passed.
 - `identity app|bdfl|<login>`: who made the newest agent-branch push, read from that push's workflow run. `bdfl` means a degraded runner.
+- `bdfl-pr #N <title>`: an open PR authored by the BDFL's account whose commits carry a `Session:` line. An agent opened it as him, so he cannot approve it; close it and push the branch again for `agent-pr`.
 
 ## `mandate next`
 

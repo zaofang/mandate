@@ -3,6 +3,7 @@
 ## Unreleased
 
 ### Changed
+- Agents never open a PR through the BDFL's account, even in a session that runs as him: `agent-pr` opens it as the App, so he can approve it. `mandate status` prints `bdfl-pr #N` for an open BDFL-authored PR whose commits carry a `Session:` line.
 - Required checks run on `merge_group`, so a project can turn on the merge queue: `mandate-check` fails when one does not. The template's `mandate-check` runs in the queue against the queue's base commit; `mandate-gate` skips itself there (skipped reports success), as must any check that judges the PR rather than the code, such as a sign-off check.
 - G4 gates only what decides who can merge what: `.mandate/policy.yml`, `.mandate/version`, CODEOWNERS, rulesets, workflows and, in Mandate, the gate code. Files listed under the new policy key `instructions` (`CLAUDE.md`, `.mandate/` prompts and contract; in Mandate also `template/` prompts and `docs/spec/`) are Review: an independent reviewer session approves them, and its approve never passes Gate.
 - A commit's sessions are its `Session:` lines anywhere in the message, not only git trailers: a squash on `main` puts GitHub's `Co-authored-by:` in its own paragraph. `mandate-gate` reads them that way.

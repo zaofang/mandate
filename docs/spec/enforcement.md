@@ -14,7 +14,7 @@ One private GitHub App per owner (zaofang, animal-spirits, the BDFL's account), 
 | Workflows | write |
 | Administration | none |
 
-The runner starts every unattended session with App installation tokens. A session acting through the BDFL's account (an interactive claude.ai or Mac session) is a degraded runner: `mandate status` reports which identity a project's recent agent commits used, and the runner never starts one.
+The runner starts every unattended session with App installation tokens. A session acting through the BDFL's account (an interactive claude.ai or Mac session) is a degraded runner: `mandate status` reports which identity a project's recent agent commits used, and the runner never starts one. A degraded runner still only pushes, so `agent-pr` opens its PRs as the App; `mandate status` names any open PR the BDFL's account authored that carries a `Session:` line.
 
 Secrets that can pass a gate (the tag-bypass key used by `release.yml`) live in an environment limited to the default branch, so a workflow on an agent branch cannot read them.
 
@@ -107,7 +107,7 @@ What holds each rule. Enforced: GitHub refuses the violation. Partial: refused f
 
 | Rule | Mechanism | Status | Hole |
 |---|---|---|---|
-| Act as the BDFL | `agent-pr` opens PRs as the App; the runner uses App tokens only; commands checked against `bdfl` login | Partial | A degraded runner acting through the BDFL's account can approve or post commands |
+| Act as the BDFL | `agent-pr` opens PRs as the App; the runner uses App tokens only; commands checked against `bdfl` login | Partial | A degraded runner acting through the BDFL's account can approve, post commands or open PRs as him; `mandate status` reports such PRs |
 | Push to the default branch, force-push a branch with an open PR, or rewrite published history | Default-branch ruleset | Partial | Force-pushing an agent branch with an open PR is not refused |
 | Create tags or releases except through the release procedure | Tag ruleset; bypass key in a `main`-only environment | Partial | A GitHub release on an existing tag is not refused |
 | Weaken enforcement | CODEOWNERS on G4 paths, every workflow among them; `instructions` at Review; ratchets in `mandate-check` | Partial | Ratchets other than required-check jobs are not built; instruction text passes on an agent review |

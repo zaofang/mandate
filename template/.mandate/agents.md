@@ -11,7 +11,7 @@ Normative for every agent session in a Mandate project. `AGENTS.md` adds project
 
 ## Work
 
-- One issue, one branch, one PR. Push the branch; `agent-pr` opens the PR. Stay inside the issue.
+- One issue, one branch, one PR. Push the branch; `agent-pr` opens the PR as the App. Never open a PR through the BDFL's account, even when the session runs as him: he cannot approve his own PR, so its gate deadlocks. Stay inside the issue.
 - End every commit message with a `Session: <session id>` trailer. A reviewer session cannot review a PR its id appears in.
 - Decide every ungated matter yourself. Never ask the BDFL a question that is not a gate. Record choices under `Decisions:` in the PR body, or as an ADR when they constrain future work.
 - State the PR's tier in its body. Unsure: the higher tier.
