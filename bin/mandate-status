@@ -42,6 +42,16 @@ ci_down() {
     --jq ".[] | select(.updated_at < \"$cutoff\") | \"\(.number) \(.head.sha)\"")
 }
 
+# Open PRs the BDFL's account authored whose commits carry a Session line: an agent opened them as him, so he cannot approve them.
+bdfl_prs() {
+  local n title
+  while read -r n title; do
+    [[ -n $n ]] || continue
+    gh api "repos/$1/pulls/$n/commits?per_page=100" --jq '.[].commit.message' | grep -q '^Session: ' && echo "bdfl-pr #$n $title"
+  done < <(pages "repos/$1/pulls?state=open" ".[] | select(.user.login == \"$2\") | \"\(.number) \(.title)\"")
+  return 0
+}
+
 report() {
   local r=$1 status policy bdfl budget concurrency used live why last since who reasons=()
   status=$(raw "$r" VISION.md | sed -n '2,/^---$/s/^status: *//p')
@@ -69,6 +79,7 @@ report() {
     who=${last%% *}
     if [[ $who == *'[bot]' ]]; then echo "identity app"; elif [[ $who == "$bdfl" ]]; then echo "identity bdfl"; else echo "identity $who"; fi
   fi
+  bdfl_prs "$r" "$bdfl"
   if ((${#reasons[@]})); then printf -v why '%s, ' "${reasons[@]}"; echo "work no: ${why%, }"; else echo "work yes"; fi
   echo "budget $((used < budget ? budget - used : 0))/$budget sessions left today"
   echo "live $live/$concurrency sessions"
