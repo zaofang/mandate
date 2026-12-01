@@ -41,7 +41,7 @@ A `push` runs the pushed branch's copy of a workflow, so no workflow triggered b
 Default-branch ruleset, committed as JSON in `.github/rulesets/`:
 
 - Pull request required; required approvals 0; review from code owners required.
-- Required checks: `mandate-check`, `mandate-gate`, `ci` (project CI's aggregate job).
+- Required checks: `mandate-check`, `mandate-gate`, `ci` (project CI's aggregate job). Each runs on `pull_request` and `merge_group`, so the merge queue can be turned on. A check that judges the PR rather than the code it merges (`mandate-gate`, a path guard, a sign-off or DCO check) skips its job on `merge_group` with `if: github.event_name != 'merge_group'`: a skipped job reports success, the PR passed the check before it was queued, and a check that never reports holds every queued PR. A queue's squash commit is authored by the PR opener, so a sign-off check run there would fail.
 - Merge method from policy; linear history; no force push; no deletion.
 - Stale approvals dismissed on push.
 - No bypass actors.
@@ -50,7 +50,7 @@ Tag ruleset: `v*` tags only by the owner's App, through `release.yml`.
 
 ## Semantic gates
 
-`mandate-gate` runs on `pull_request`, `pull_request_review` and `issue_comment`, computes the PR's tier from its diff and labels, and fails until the tier is satisfied.
+`mandate-gate` runs on `pull_request`, `pull_request_review` and `issue_comment` (and skips itself on `merge_group`), computes the PR's tier from its diff and labels, and fails until the tier is satisfied.
 
 | Detector | Tier |
 |---|---|
@@ -71,7 +71,7 @@ In the Mandate repository, `CODEOWNERS` also gates what holds every project's ga
 
 Checks that only move one way, run in `mandate-check`:
 
-- Required checks named in the ruleset are jobs that run on every `pull_request` with no path or branch filter, and no other job in any workflow, whatever its trigger, can report the same name. A job name with an expression can report a check unless some literal part of it is not in the check's name.
+- Required checks named in the ruleset are jobs that run on every `pull_request` with no path or branch filter and on `merge_group`, and no other job in any workflow, whatever its trigger, can report the same name. A job name with an expression can report a check unless some literal part of it is not in the check's name.
 - Test and case counts under `oracles` do not fall, except in a Review-tier PR.
 - Normative debt per profile does not grow across two digests ([workflow](workflow.md#normative-debt)).
 - At most three `parked` components.
